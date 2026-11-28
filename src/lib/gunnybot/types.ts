@@ -15,6 +15,9 @@ export interface GunnyModel {
   id: string;
   label: string;
   contextWindow: number;
+  // GenAI.mil billing lane. 'assist' models cost zero credits and discard
+  // every role:'system' message. Omitted for providers with no lanes.
+  lane?: 'standard' | 'assist';
 }
 
 export interface GunnyMessage {

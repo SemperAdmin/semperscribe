@@ -1,7 +1,7 @@
 import type { GunnyRequest, GunnyStreamEvent } from './types';
-import { getAdapter } from './providers';
+import { getAdapter, genaimilLane } from './providers';
 import { isEdmsMode, EDMS_ALLOWED_PROVIDER } from '@/lib/edms-mode';
-import { getProxyUrl, isRemoteProxyUrl, classifyProxyUrl } from './proxy-config';
+import { getProxyUrl, isRemoteProxyUrl, classifyProxyUrl, defaultLoopbackProxyUrl } from './proxy-config';
 
 export interface StreamHandlers {
   onEvent(event: GunnyStreamEvent): void;
@@ -66,7 +66,17 @@ export async function streamChat(req: GunnyRequest, handlers: StreamHandlers): P
   // browser calls. Failing here produces a readable sentence instead of
   // the bare "Failed to fetch" a CORS abort throws, which carries no
   // detail by design and told the user nothing for months.
-  const proxyBaseUrl = req.proxyBaseUrl ?? getProxyUrl(req.provider) ?? undefined;
+  //
+  // Last in the chain: when the page is served by the SemperScribe local
+  // host, the GenAI.mil proxy is derived from the page origin (loopback
+  // only), so the user never types a port. A stored value still wins over
+  // it. The derivation returns null for every other provider, because the
+  // host forwards to api.genai.mil alone.
+  const proxyBaseUrl =
+    req.proxyBaseUrl ??
+    getProxyUrl(req.provider) ??
+    defaultLoopbackProxyUrl(req.provider) ??
+    undefined;
   if (!adapter.browserDirect && proxyBaseUrl === undefined) {
     emit({
       kind: 'error',
@@ -96,6 +106,35 @@ export async function streamChat(req: GunnyRequest, handlers: StreamHandlers): P
         ' is not on this machine, and GunnyBot never sends your API key or your draft to a ' +
         'remote proxy. It only sends through a local (127.0.0.1) proxy. Change or clear the ' +
         'proxy URL in Settings, Assistant tab.',
+    });
+    return;
+  }
+
+  // GenAI.mil lane check (2026-11-28).
+  //
+  // STARK's free assist-lane models discard every role:'system' message.
+  // GunnyBot leads every call with its system prompt, so on one of them
+  // the persona and the task instructions vanish and the answer comes back
+  // confident and the wrong shape, with nothing to say why. The dropdown
+  // no longer offers these models, and this stops the custom model field
+  // reaching one.
+  //
+  // Narrow on purpose. Only a KNOWN assist ID is refused, and only when a
+  // system message is present, because that is the real failure. An
+  // unknown ID passes: blocking it would break every model STARK adds
+  // before the next release, which is what the custom field exists for.
+  if (
+    req.provider === 'genaimil' &&
+    genaimilLane(req.model) === 'assist' &&
+    req.messages.some(m => m.role === 'system')
+  ) {
+    emit({
+      kind: 'error',
+      message:
+        'Blocked. ' + req.model + ' is a free GenAI.mil assist-lane model, and it discards the ' +
+        'system instructions GunnyBot sends with every request, so the answer would ignore the ' +
+        'task. Pick a -withtools model in Settings, Assistant tab, for example ' +
+        'gemini-3.8-flash-withtools.',
     });
     return;
   }
@@ -287,12 +326,24 @@ function safeError(err: unknown, key: string): string {
 // Turns a non-2xx response into a short reason plus the provider's own
 // message, with the key redacted. Google and OpenAI-compatible error
 // bodies both nest a message under `error`.
+//
+// The SemperScribe local host (host/main.go) writes its own errors as
+// {"error": "<sentence>"}, a bare string. Those sentences name the real
+// cause (block page, expired key, dial failure) and end with the STARK
+// request ID, and before 2026-11-28 this function dropped them, so the
+// user saw only "Provider server error (HTTP 502)". The host bounds its
+// own text, so it gets a longer cap than an arbitrary provider body.
 function summarizeHttpError(status: number, body: string, key: string): string {
   const redacted = redact(body, key);
   let providerMessage = '';
   let reason = '';
+  let cap = 240;
   try {
     const json = JSON.parse(redacted);
+    if (typeof json?.error === 'string' && json.error.length > 0) {
+      providerMessage = json.error;
+      cap = 600;
+    }
     const err = json?.error ?? json;
     if (typeof err?.message === 'string') {
       providerMessage = err.message;
@@ -316,7 +367,7 @@ function summarizeHttpError(status: number, body: string, key: string): string {
     // Body is not JSON. The status label carries the message.
   }
   const label = shortLabel(status, reason + ' ' + providerMessage);
-  const detail = providerMessage.length > 0 ? '. ' + truncate(providerMessage, 240) : '';
+  const detail = providerMessage.length > 0 ? '. ' + truncate(providerMessage, cap) : '';
   return label + ' (HTTP ' + status + ')' + detail;
 }
 
