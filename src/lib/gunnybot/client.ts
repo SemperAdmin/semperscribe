@@ -326,12 +326,24 @@ function safeError(err: unknown, key: string): string {
 // Turns a non-2xx response into a short reason plus the provider's own
 // message, with the key redacted. Google and OpenAI-compatible error
 // bodies both nest a message under `error`.
+//
+// The SemperScribe local host (host/main.go) writes its own errors as
+// {"error": "<sentence>"}, a bare string. Those sentences name the real
+// cause (block page, expired key, dial failure) and end with the STARK
+// request ID, and before 2026-11-28 this function dropped them, so the
+// user saw only "Provider server error (HTTP 502)". The host bounds its
+// own text, so it gets a longer cap than an arbitrary provider body.
 function summarizeHttpError(status: number, body: string, key: string): string {
   const redacted = redact(body, key);
   let providerMessage = '';
   let reason = '';
+  let cap = 240;
   try {
     const json = JSON.parse(redacted);
+    if (typeof json?.error === 'string' && json.error.length > 0) {
+      providerMessage = json.error;
+      cap = 600;
+    }
     const err = json?.error ?? json;
     if (typeof err?.message === 'string') {
       providerMessage = err.message;
@@ -355,7 +367,7 @@ function summarizeHttpError(status: number, body: string, key: string): string {
     // Body is not JSON. The status label carries the message.
   }
   const label = shortLabel(status, reason + ' ' + providerMessage);
-  const detail = providerMessage.length > 0 ? '. ' + truncate(providerMessage, 240) : '';
+  const detail = providerMessage.length > 0 ? '. ' + truncate(providerMessage, cap) : '';
   return label + ' (HTTP ' + status + ')' + detail;
 }
 

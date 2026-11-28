@@ -817,3 +817,61 @@ describe('gunnybot proxy derived from a loopback page origin', () => {
     expect(fetchSpy.mock.calls[0][0]).toBe('http://127.0.0.1:8443/v1/chat/completions');
   });
 });
+
+// The local host writes its errors as {"error": "<sentence>"}. Before
+// 2026-11-28 the client read only error.message, so the host's reason and
+// the STARK request ID never reached the user.
+describe('gunnybot host error bodies', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const hostError = (status: number, text: string) =>
+    vi.fn(async () => ({
+      ok: false,
+      status,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ error: text }),
+    }));
+  const send = () =>
+    collect({
+      provider: 'genaimil',
+      model: 'gemini-3.8-flash-withtools',
+      apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
+      messages: [{ role: 'user', content: 'hi' }],
+      maxOutputTokens: 64,
+      proxyBaseUrl: 'http://127.0.0.1:8443',
+    });
+
+  it('shows the host sentence for a dial failure', async () => {
+    vi.stubGlobal('fetch', hostError(502, 'api.genai.mil did not resolve. Confirm you are on the government network.'));
+    const events = await send();
+    const err = events[0] as { kind: string; message: string };
+    expect(err.kind).toBe('error');
+    expect(err.message).toContain('HTTP 502');
+    expect(err.message).toContain('did not resolve');
+  });
+
+  it('keeps the request ID at the end of a long host 503 sentence', async () => {
+    const text =
+      'GenAI.mil returned its block page. This workstation is not on a government network right now. ' +
+      'Connect to the government network and retry. GenAI.mil is fenced and refuses everything outside it, ' +
+      'which is also why no cloud-hosted backend reaches it. Request ID req-7f3a, quote it on a STARK support ticket.';
+    expect(text.length).toBeGreaterThan(240);
+    vi.stubGlobal('fetch', hostError(503, text));
+    const events = await send();
+    expect((events[0] as { message: string }).message).toContain('req-7f3a');
+  });
+
+  it('still labels a host 401 as a key problem and redacts the key', async () => {
+    vi.stubGlobal(
+      'fetch',
+      hostError(401, 'GenAI.mil refused the key STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV with 401. STARK keys expire.'),
+    );
+    const events = await send();
+    const msg = (events[0] as { message: string }).message;
+    expect(msg).toContain('API key invalid or not authorized');
+    expect(msg).toContain('STARK keys expire');
+    expect(msg).not.toContain('STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
+  });
+});
