@@ -19,11 +19,57 @@ const GEMINI_MODELS: GunnyModel[] = [
   { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', contextWindow: 1000000 },
 ];
 
-// GenAI.mil grants access to a catalog of models per the user's key. Only
-// a known-good default is listed; the custom model field carries the rest.
+// GenAI.mil (STARK) catalog, read from the published capability matrix on
+// 2026-11-28. Evidence and the full matrix: docs/STARK_API_FINDINGS.md.
+//
+// Only the standard-lane -withtools models are listed. The default comes
+// first and is the model in STARK's own quickstart. gemini-2.5-flash, the
+// previous entry, is absent from the matrix and returned a model error on
+// a valid key.
+//
+// Deliberately NOT listed: the five free assist-lane models (see
+// GENAIMIL_ASSIST_MODEL_IDS below), which discard every system message,
+// and gemini-embedding-2, which is not valid on /v1/chat/completions.
+//
+// contextWindow is UNVERIFIED. The matrix does not state context windows.
+// 1000000 is carried over from the previous entry as a placeholder. Do not
+// replace it with per-model figures until STARK publishes them.
 const GENAIMIL_MODELS: GunnyModel[] = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', contextWindow: 1000000 },
+  { id: 'gemini-3.8-flash-withtools', label: 'Gemini 3.8 Flash (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-4-argon-withtools', label: 'Gemini 4 Argon (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-4-carbon-withtools', label: 'Gemini 4 Carbon (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-4-hydrogen-withtools', label: 'Gemini 4 Hydrogen (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-4-neon-withtools', label: 'Gemini 4 Neon (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-3.5-flash-lite-withtools', label: 'Gemini 3.5 Flash Lite (tools)', contextWindow: 1000000, lane: 'standard' },
+  { id: 'gemini-3.1-flash-lite-withtools', label: 'Gemini 3.1 Flash Lite (tools)', contextWindow: 1000000, lane: 'standard' },
 ];
+
+// The free assist-lane models, read from the same matrix on 2026-11-28.
+// They cost zero credits and DISCARD every role:'system' message, so a
+// GunnyBot call on one loses the persona and the task instructions and
+// returns a confident answer of the wrong shape. client.ts refuses that
+// combination. This is an explicit list on purpose: no naming rule is
+// inferred from the -withtools suffix, because the catalog is free to add
+// a model that breaks it.
+const GENAIMIL_ASSIST_MODEL_IDS: readonly string[] = [
+  'gemini-3.8-flash',
+  'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
+];
+
+/**
+ * GenAI.mil billing lane for a model ID, from the static table above.
+ * 'unknown' covers every ID in neither list, including models STARK adds
+ * after 2026-11-28. Callers must let an unknown ID through.
+ */
+export function genaimilLane(modelId: string): 'standard' | 'assist' | 'unknown' {
+  const id = modelId.trim();
+  if (GENAIMIL_ASSIST_MODEL_IDS.includes(id)) return 'assist';
+  if (GENAIMIL_MODELS.some(m => m.id === id)) return 'standard';
+  return 'unknown';
+}
 
 const GEMINI_HOST = 'https://generativelanguage.googleapis.com';
 const GENAIMIL_HOST = 'https://api.genai.mil';
@@ -171,8 +217,13 @@ export const genaimilAdapter: ProviderAdapter = {
   browserDirect: false,
   streaming: false,
 
+  // STARK documents keys as {PREFIX}_{random_64_chars}. Require a prefix,
+  // an underscore, and a tail of at least 32 characters. Neither the exact
+  // tail length nor its alphabet is enforced: a strict match risks
+  // rejecting a valid key for the wrong reason, and the point is to catch
+  // a truncated paste. A false result only shows a warning toast.
   validateKeyShape(key: string): boolean {
-    return key.trim().length > 20;
+    return /^[^_\s]+_\S{32,}$/.test(key.trim());
   },
 
   buildRequest(req: GunnyRequest): GunnyHttpRequest {

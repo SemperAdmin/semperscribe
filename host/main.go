@@ -58,6 +58,31 @@ var allowedPaths = map[string]string{
 	"/api/v1/models":           http.MethodGet,
 }
 
+// Response headers copied from the gateway back to the page. STARK reports
+// key expiry, credit and rate-limit state, and the support request ID in
+// these. The list is explicit, never a blanket copy: a blanket copy would
+// also pass Set-Cookie and any upstream CORS headers, and the absence of
+// CORS headers on this host is a security control (see proxyHandler). The
+// page is same-origin with this host, so it reads every one of these with
+// no Access-Control-Expose-Headers. Needing one would mean the same-origin
+// property is broken.
+var forwardedResponseHeaders = []string{
+	"x-request-id",
+	"X-Stark-Key-Expires-At",
+	"X-Stark-Key-Expiring-Soon",
+	"X-RateLimit-Limit-Credits-Day",
+	"X-RateLimit-Remaining-Credits-Day",
+	"X-RateLimit-Reset-Credits-Day",
+	"X-RateLimit-Credits-Used",
+	"X-RateLimit-Limit-Tokens-Minute",
+	"X-RateLimit-Remaining-Tokens-Minute",
+	"X-RateLimit-Reset-Tokens-Minute",
+	"X-RateLimit-Limit-Requests-Minute",
+	"X-RateLimit-Remaining-Requests-Minute",
+	"X-RateLimit-Reset-Requests-Minute",
+	"Retry-After",
+}
+
 // sessionOrigin is the origin this process is serving, filled once the
 // listener has a port. Every /api request must come from it.
 var sessionOrigin string
@@ -90,9 +115,13 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	// GunnyBot derives the proxy URL from the page origin when this host
+	// serves the page (proxy-config.ts, defaultLoopbackProxyUrl), so the
+	// user no longer copies it from here. It is still printed for a page
+	// opened some other way.
 	fmt.Println("SemperScribe is running at " + sessionOrigin)
-	fmt.Println("In GunnyBot settings set the provider proxy URL to:")
-	fmt.Println("    " + sessionOrigin + "/api")
+	fmt.Println("GunnyBot detects its proxy automatically when opened from this address.")
+	fmt.Println("Proxy URL, if you ever need it by hand: " + sessionOrigin + "/api")
 	fmt.Println("Leave this window open. Close it to stop.")
 
 	if !*noOpen {
@@ -210,12 +239,19 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 
-	// STARK keys lock on a schedule and need a CAC-driven unlock, so a 401
-	// here is routine rather than a broken key. Say so, and say where to go.
+	// Copied before any branch below, so a 401 or 503 the host rewrites
+	// still carries the expiry headers and the request ID.
+	copyForwardedHeaders(w.Header(), res.Header)
+
+	// STARK documents key EXPIRATION, announced seven days out through
+	// X-Stark-Key-Expiring-Soon. An earlier note claimed keys also lock on
+	// a schedule and need a CAC unlock. That is not in the published
+	// documentation, so the message says only what is documented.
 	if res.StatusCode == http.StatusUnauthorized {
-		writeErr(w, http.StatusUnauthorized,
-			"GenAI.mil refused the key with 401. STARK keys lock periodically and need a CAC unlock. "+
-				"Open https://genai.mil/stark/user-ui/docs, unlock or reissue the key, save it again in GunnyBot settings, and retry.")
+		writeErr(w, http.StatusUnauthorized, withRequestID(
+			"GenAI.mil refused the key with 401. STARK keys expire. "+
+				"Check the key, or reissue it, at https://genai.mil/stark/user-ui/docs, then save it again in GunnyBot settings and retry.",
+			res))
 		return
 	}
 
@@ -226,10 +262,11 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	// error and a useless message, so name the real cause instead.
 	if res.StatusCode == http.StatusServiceUnavailable &&
 		strings.Contains(res.Header.Get("Content-Type"), "text/html") {
-		writeErr(w, http.StatusServiceUnavailable,
+		writeErr(w, http.StatusServiceUnavailable, withRequestID(
 			"GenAI.mil returned its block page. This workstation is not on a government network right now. "+
 				"Connect to the government network and retry. GenAI.mil is fenced and refuses everything outside it, "+
-				"which is also why no cloud-hosted backend reaches it.")
+				"which is also why no cloud-hosted backend reaches it.",
+			res))
 		return
 	}
 
@@ -238,6 +275,26 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(res.StatusCode)
 	_, _ = io.Copy(w, res.Body)
+}
+
+// copyForwardedHeaders copies the allowlisted gateway headers, and only
+// those, onto the response to the page.
+func copyForwardedHeaders(dst, src http.Header) {
+	for _, name := range forwardedResponseHeaders {
+		if v := src.Get(name); v != "" {
+			dst.Set(name, v)
+		}
+	}
+}
+
+// withRequestID appends the gateway's x-request-id to a host-written error
+// where the gateway supplied one. STARK asks for that ID on support
+// tickets, and a rewritten error body would otherwise lose it.
+func withRequestID(msg string, res *http.Response) string {
+	if id := res.Header.Get("x-request-id"); id != "" {
+		return msg + " Request ID " + id + ", quote it on a STARK support ticket."
+	}
+	return msg
 }
 
 // explainDialFailure turns a transport error into something a Marine is

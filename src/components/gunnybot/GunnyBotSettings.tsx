@@ -25,6 +25,7 @@ import {
   clearProxyUrl,
   classifyProxyUrl,
   isRemoteProxyUrl,
+  defaultLoopbackProxyUrl,
 } from '@/lib/gunnybot/proxy-config';
 import type { GunnyProviderId } from '@/lib/gunnybot/types';
 import { useToast } from '@/hooks/use-toast';
@@ -84,7 +85,13 @@ export function GunnyBotSettings() {
   // True when the provider is known to refuse direct browser calls. The
   // flag is measured per provider in lib/gunnybot/providers.ts.
   const proxyRequired = adapter !== null && !adapter.browserDirect;
-  const proxyMissing = proxyRequired && proxySaved === null;
+  // Proxy implied by the page origin when the SemperScribe local host
+  // serves this page. Derived in render from the hydration flag, so the
+  // prerender and the hydration render both see null. Never stored, and
+  // never shown as a saved value: the send path (client.ts) reaches the
+  // same function at the end of its own resolution chain.
+  const autoProxy = hydrated ? defaultLoopbackProxyUrl(provider) : null;
+  const proxyMissing = proxyRequired && proxySaved === null && autoProxy === null;
   const pendingProxy = classifyProxyUrl(proxyInput);
   const pendingRemoteHost = pendingProxy.kind === 'remote' ? pendingProxy.host : null;
   const savedProxyRemote = proxySaved !== null && isRemoteProxyUrl(proxySaved);
@@ -286,6 +293,20 @@ export function GunnyBotSettings() {
                   127.0.0.1 form over localhost.
                 </p>
               </div>
+            </div>
+          )}
+
+          {proxySaved === null && autoProxy !== null && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  <Server className="w-3 h-3 mr-1" /> {autoProxy}
+                </Badge>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Proxy detected automatically. This page is served by the SemperScribe local host, so
+                requests go to it on this machine. Nothing to set. A URL saved below takes precedence.
+              </p>
             </div>
           )}
 

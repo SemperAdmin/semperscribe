@@ -142,6 +142,37 @@ export function isRemoteProxyUrl(url: string): boolean {
   return c.kind === 'remote';
 }
 
+/**
+ * Proxy base URL implied by where this page is served from, or null.
+ *
+ * The SemperScribe local host (host/main.go) serves the page on loopback
+ * and forwards /api/* to GenAI.mil, so when the page origin is loopback
+ * the proxy is this origin plus /api, same-origin, with no port for the
+ * user to copy out of a console window. Any other origin returns null and
+ * the user sets a proxy by hand, exactly as before.
+ *
+ * GenAI.mil ONLY. The host forwards to api.genai.mil and nowhere else, and
+ * it passes the Authorization header through. Deriving this URL for any
+ * other provider would reroute a browser-direct provider such as Google
+ * Gemini through the host and hand that provider's key to GenAI.mil.
+ *
+ * This is deliberately NOT folded into getProxyUrl. Settings reads
+ * getProxyUrl to decide whether the user saved a value, and a derived URL
+ * shown as a saved one would claim a choice the user never made.
+ */
+export function defaultLoopbackProxyUrl(provider: GunnyProviderId): string | null {
+  if (provider !== 'genaimil') return null;
+  if (typeof window === 'undefined') return null;
+  let origin: URL;
+  try {
+    origin = new URL(window.location.origin);
+  } catch {
+    return null;
+  }
+  if (origin.protocol !== 'http:' && origin.protocol !== 'https:') return null;
+  return isLoopbackHost(origin.hostname) ? origin.origin + '/api' : null;
+}
+
 /** Stored proxy base URL for a provider, or null when none is set. */
 export function getProxyUrl(provider: GunnyProviderId): string | null {
   const value = readMap()[provider];

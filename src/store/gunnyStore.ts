@@ -26,7 +26,12 @@ interface GunnyState {
 // GenAI.mil is the default. It is the DoD-hosted gateway and the only
 // provider cleared for EDMS-bound drafts, so a first-run user lands on
 // the government path rather than a commercial API.
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+//
+// The model must be the first GenAI.mil catalog entry in
+// lib/gunnybot/providers.ts. The previous value, gemini-2.5-flash, is not
+// in the STARK catalog, so every first-run call failed with a model error.
+// tests/gunnybot-core.test.ts fails if the two drift apart again.
+const DEFAULT_MODEL = 'gemini-3.8-flash-withtools';
 
 export const useGunnyStore = create<GunnyState>((set) => ({
   panelOpen: false,

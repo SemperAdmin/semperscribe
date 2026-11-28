@@ -17,11 +17,22 @@ import { useGunnyStore } from '@/store/gunnyStore';
 import * as keyring from '@/lib/gunnybot/keyring';
 import { clearAllProxyUrls, setProxyUrl, getProxyUrl } from '@/lib/gunnybot/proxy-config';
 
+// vitest's jsdom origin defaults to http://localhost:3000, which is
+// loopback, and on loopback Settings derives the GenAI.mil proxy from the
+// page origin (defaultLoopbackProxyUrl). The cases below are about a page
+// on a public origin, as on GitHub Pages, so they run there. The loopback
+// path has its own block at the end.
+const JSDOM_DEFAULT_URL = window.location.href;
+function setPageUrl(url: string): void {
+  (globalThis as unknown as { jsdom: { reconfigure(o: { url: string }): void } }).jsdom.reconfigure({ url });
+}
+
 beforeEach(() => {
+  setPageUrl('https://semperadmin.github.io/semperscribe/');
   keyring.clearAllKeys();
   clearAllProxyUrls();
   window.sessionStorage.clear();
-  useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-2.5-flash', keyPresent: false });
+  useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-3.8-flash-withtools', keyPresent: false });
 });
 
 afterEach(() => {
@@ -30,11 +41,12 @@ afterEach(() => {
   clearAllProxyUrls();
   window.localStorage.clear();
   window.sessionStorage.clear();
+  setPageUrl(JSDOM_DEFAULT_URL);
 });
 
 describe('GunnyBotSettings proxy control', () => {
   it('warns and disables Test connection when GenAI.mil has no proxy', () => {
-    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789');
+    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
     useGunnyStore.setState({ keyPresent: true });
     render(<GunnyBotSettings />);
 
@@ -44,7 +56,7 @@ describe('GunnyBotSettings proxy control', () => {
   });
 
   it('drops the warning and re-arms Test connection once a proxy is saved', () => {
-    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789');
+    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
     useGunnyStore.setState({ keyPresent: true });
     render(<GunnyBotSettings />);
 
@@ -133,5 +145,37 @@ describe('GunnyBotSettings in EDMS mode', () => {
       clearEdmsContext();
       resetEdmsCacheForTests();
     }
+  });
+});
+
+// Change 6: served by the SemperScribe local host, the page origin is
+// loopback and the proxy is derived from it, so a key is the only thing
+// the user sets.
+describe('GunnyBotSettings on a loopback page origin', () => {
+  beforeEach(() => {
+    setPageUrl('http://127.0.0.1:51234/');
+  });
+
+  it('drops the blocking warning, shows the detected proxy, and arms Test connection', () => {
+    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
+    useGunnyStore.setState({ keyPresent: true });
+    render(<GunnyBotSettings />);
+
+    expect(screen.queryByText(/will not work until you set a proxy URL/i)).toBeNull();
+    expect(screen.getByText(/detected automatically/i)).toBeTruthy();
+    expect(screen.getByText('http://127.0.0.1:51234/api')).toBeTruthy();
+    const test = screen.getByRole('button', { name: /test connection/i }) as HTMLButtonElement;
+    expect(test.disabled).toBe(false);
+    // Derived, not saved: no saved badge and nothing written to storage.
+    expect(screen.queryByRole('button', { name: /clear proxy/i })).toBeNull();
+    expect(getProxyUrl('genaimil')).toBeNull();
+  });
+
+  it('shows a saved proxy as saved and drops the detected line', () => {
+    setProxyUrl('genaimil', 'http://127.0.0.1:8443');
+    render(<GunnyBotSettings />);
+    expect(screen.queryByText(/detected automatically/i)).toBeNull();
+    expect(screen.getByText('http://127.0.0.1:8443')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /clear proxy/i })).toBeTruthy();
   });
 });

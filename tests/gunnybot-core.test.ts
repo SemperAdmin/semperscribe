@@ -10,10 +10,11 @@
  * streaming fixture everywhere the Anthropic adapter used to be one.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { geminiAdapter, genaimilAdapter, getAdapter } from '@/lib/gunnybot/providers';
+import { geminiAdapter, genaimilAdapter, getAdapter, genaimilLane } from '@/lib/gunnybot/providers';
+import { useGunnyStore } from '@/store/gunnyStore';
 import { streamChat } from '@/lib/gunnybot/client';
 import * as keyring from '@/lib/gunnybot/keyring';
-import { setProxyUrl, clearAllProxyUrls, normalizeProxyUrl } from '@/lib/gunnybot/proxy-config';
+import { setProxyUrl, clearAllProxyUrls, normalizeProxyUrl, defaultLoopbackProxyUrl } from '@/lib/gunnybot/proxy-config';
 import { screenOutbound, clearedForEgress } from '@/lib/gunnybot/redaction';
 import { registerEgressAckHandler, hasEgressAckHandler, requestEgressAck } from '@/lib/gunnybot/egress-gate';
 import { buildContext } from '@/lib/gunnybot/context-builder';
@@ -52,6 +53,16 @@ const GEMINI_SSE = [
   'data: {"candidates":[{"content":{"role":"model","parts":[{"text":" world"}]}}]}\n\n',
   'data: {"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}]}\n\n',
 ].join('');
+
+// vitest's jsdom environment exposes its JSDOM instance as a global, and
+// reconfigure is the only way to move the page origin. The default origin,
+// http://localhost:3000, is loopback, which makes the send path derive a
+// proxy (defaultLoopbackProxyUrl), so cases about the no-proxy path move
+// off it. JSDOM_DEFAULT_URL restores it.
+const JSDOM_DEFAULT_URL = window.location.href;
+function setPageUrl(url: string): void {
+  (globalThis as unknown as { jsdom: { reconfigure(o: { url: string }): void } }).jsdom.reconfigure({ url });
+}
 
 async function collect(req: GunnyRequest): Promise<GunnyStreamEvent[]> {
   const events: GunnyStreamEvent[] = [];
@@ -122,8 +133,25 @@ describe('gunnybot adapters: validateKeyShape and parseStreamChunk', () => {
   it('validates key shapes', () => {
     expect(geminiAdapter.validateKeyShape('AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ012345')).toBe(true);
     expect(geminiAdapter.validateKeyShape('nope')).toBe(false);
-    expect(genaimilAdapter.validateKeyShape('STARK_TESTKEY0123456789')).toBe(true);
+    expect(genaimilAdapter.validateKeyShape('STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV')).toBe(true);
     expect(genaimilAdapter.validateKeyShape('short')).toBe(false);
+  });
+
+  // STARK documents keys as {PREFIX}_{random_64_chars}. The check wants a
+  // prefix, an underscore and a tail of at least 32, so a truncated paste
+  // warns. The exact length and alphabet are deliberately not enforced.
+  it('checks the STARK key shape: prefix, underscore, long tail', () => {
+    const stark = 'STARK_' + 'aB3dE5gH7jK9mN1p'.repeat(4);
+    expect(stark.length).toBe(6 + 64);
+    expect(genaimilAdapter.validateKeyShape(stark)).toBe(true);
+    expect(genaimilAdapter.validateKeyShape('  ' + stark + '\n')).toBe(true);
+    // Truncated paste.
+    expect(genaimilAdapter.validateKeyShape(stark.slice(0, 20))).toBe(false);
+    // Long enough, but no prefix and underscore.
+    expect(genaimilAdapter.validateKeyShape('aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1eF3hJ5kL7n')).toBe(false);
+    expect(genaimilAdapter.validateKeyShape('_' + 'a'.repeat(40))).toBe(false);
+    // An inner space is a bad paste, not a key.
+    expect(genaimilAdapter.validateKeyShape('STARK_' + 'a'.repeat(20) + ' ' + 'a'.repeat(20))).toBe(false);
   });
 
   it('accepts a non-AIza Google key and still rejects a wrong-provider key', () => {
@@ -438,8 +466,8 @@ describe('gunnybot genaimil adapter (OpenAI-compatible)', () => {
   it('builds a bearer-auth chat-completions request keeping system in messages', () => {
     const http = genaimilAdapter.buildRequest({
       provider: 'genaimil',
-      model: 'gemini-2.5-flash',
-      apiKey: 'STARK_TESTKEY0123456789',
+      model: 'gemini-3.8-flash-withtools',
+      apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
       messages: [
         { role: 'system', content: 'SYS' },
         { role: 'user', content: 'hi' },
@@ -448,7 +476,7 @@ describe('gunnybot genaimil adapter (OpenAI-compatible)', () => {
     });
     const body = JSON.parse(http.body);
     expect(http.url).toBe('https://api.genai.mil/v1/chat/completions');
-    expect(http.headers['authorization']).toBe('Bearer STARK_TESTKEY0123456789');
+    expect(http.headers['authorization']).toBe('Bearer STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
     expect(body.stream).toBe(false);
     expect(body.max_tokens).toBe(128);
     expect(body.messages).toHaveLength(2);
@@ -459,7 +487,7 @@ describe('gunnybot genaimil adapter (OpenAI-compatible)', () => {
     const http = genaimilAdapter.buildRequest({
       provider: 'genaimil',
       model: 'x',
-      apiKey: 'STARK_TESTKEY0123456789',
+      apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
       messages: [{ role: 'user', content: 'hi' }],
       maxOutputTokens: 16,
       proxyBaseUrl: 'https://proxy.example',
@@ -506,7 +534,7 @@ describe('gunnybot genaimil adapter (OpenAI-compatible)', () => {
     );
     const events: GunnyStreamEvent[] = [];
     await streamChat(
-      { provider: 'genaimil', model: 'gemini-2.5-flash', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64, proxyBaseUrl: 'http://127.0.0.1:8443' },
+      { provider: 'genaimil', model: 'gemini-3.8-flash-withtools', apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64, proxyBaseUrl: 'http://127.0.0.1:8443' },
       { onEvent: e => events.push(e) },
     );
     expect(events.filter(e => e.kind === 'token').map(e => (e as { text: string }).text).join('')).toBe('ready');
@@ -526,6 +554,7 @@ describe('gunnybot proxy requirement', () => {
   afterEach(() => {
     clearAllProxyUrls();
     vi.unstubAllGlobals();
+    setPageUrl(JSDOM_DEFAULT_URL);
   });
 
   it('marks GenAI.mil as needing a proxy and Gemini as not', () => {
@@ -534,11 +563,14 @@ describe('gunnybot proxy requirement', () => {
   });
 
   it('refuses to send to a proxy-required provider with no proxy set', async () => {
+    // A public origin, as on GitHub Pages. On loopback the send path
+    // derives a proxy instead, covered in the change-6 block below.
+    setPageUrl('https://semperadmin.github.io/semperscribe/');
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     const events: GunnyStreamEvent[] = [];
     await streamChat(
-      { provider: 'genaimil', model: 'gemini-2.5-flash', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
+      { provider: 'genaimil', model: 'gemini-3.8-flash-withtools', apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
       { onEvent: e => events.push(e) },
     );
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -559,7 +591,7 @@ describe('gunnybot proxy requirement', () => {
     vi.stubGlobal('fetch', fetchSpy);
     const events: GunnyStreamEvent[] = [];
     await streamChat(
-      { provider: 'genaimil', model: 'gemini-2.5-flash', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
+      { provider: 'genaimil', model: 'gemini-3.8-flash-withtools', apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
       { onEvent: e => events.push(e) },
     );
     // Trailing slash normalised away, so no doubled slash in the route.
@@ -595,5 +627,193 @@ describe('gunnybot proxy requirement', () => {
     // the API key, and no key goes to a remote URL (owner ruling 2026-10-21).
     expect(normalizeProxyUrl('https://proxy.example/gw/')).toBeNull();
     expect(normalizeProxyUrl('http://10.0.0.5:8443')).toBeNull();
+  });
+});
+
+// GenAI.mil catalog and default model (2026-11-28). The previous catalog
+// and the store default both named gemini-2.5-flash, which is not in the
+// STARK catalog, so a valid key failed on every first-run call.
+describe('gunnybot GenAI.mil catalog and default model', () => {
+  it('lists the STARK standard-lane default first and no dead model', () => {
+    const models = getAdapter('genaimil')!.models;
+    expect(models.map(m => m.id)).not.toContain('gemini-2.5-flash');
+    expect(models[0].id).toBe('gemini-3.8-flash-withtools');
+  });
+
+  it('offers no assist-lane or embeddings model in the dropdown', () => {
+    for (const m of getAdapter('genaimil')!.models) {
+      expect(m.id.endsWith('-withtools')).toBe(true);
+      expect(genaimilLane(m.id)).toBe('standard');
+    }
+    expect(getAdapter('genaimil')!.models.map(m => m.id)).not.toContain('gemini-embedding-2');
+  });
+
+  // The test which would have caught the shipped defect. It reads the
+  // store's real initial state, so any future drift between the store
+  // default and the catalog fails here.
+  it('starts the store on a provider and model the catalog actually lists', () => {
+    const initial = useGunnyStore.getInitialState();
+    const adapter = getAdapter(initial.provider);
+    expect(adapter).not.toBeNull();
+    expect(adapter!.models.map(m => m.id)).toContain(initial.model);
+  });
+});
+
+describe('gunnybot GenAI.mil lane lookup', () => {
+  it.each(['gemini-3.8-flash', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-neon'])(
+    'reports %s as assist',
+    id => {
+      expect(genaimilLane(id)).toBe('assist');
+    },
+  );
+
+  it('reports a -withtools model as standard and an invented one as unknown', () => {
+    expect(genaimilLane('gemini-3.8-flash-withtools')).toBe('standard');
+    expect(genaimilLane('gemini-3.1-flash-lite-withtools')).toBe('standard');
+    expect(genaimilLane('gemini-9-xenon-withtools')).toBe('unknown');
+    // No suffix rule: an unlisted ID without -withtools is unknown, not assist.
+    expect(genaimilLane('gemini-9-xenon')).toBe('unknown');
+  });
+});
+
+// The lane guard in client.ts. Assist-lane models discard every system
+// message, so the send path refuses a known assist ID carrying one.
+describe('gunnybot GenAI.mil lane guard', () => {
+  const okResponse = () => ({
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    text: async () => JSON.stringify({ choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }] }),
+  });
+  const guardReq = (model: string, withSystem: boolean): GunnyRequest => ({
+    provider: 'genaimil',
+    model,
+    apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
+    messages: withSystem
+      ? [{ role: 'system', content: 'SYS' }, { role: 'user', content: 'hi' }]
+      : [{ role: 'user', content: 'hi' }],
+    maxOutputTokens: 64,
+    proxyBaseUrl: 'http://127.0.0.1:8443',
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('blocks an assist-lane model carrying a system message before fetch', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    const events = await collect(guardReq('gemini-3.8-flash', true));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(events).toHaveLength(1);
+    const err = events[0] as { kind: string; message: string };
+    expect(err.kind).toBe('error');
+    expect(err.message).toContain('-withtools');
+    expect(err.message).not.toContain('STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
+  });
+
+  it('lets the same assist-lane model through with no system message', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    const events = await collect(guardReq('gemini-3.8-flash', false));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(events.some(e => e.kind === 'token')).toBe(true);
+  });
+
+  it('lets an unknown model through with a system message', async () => {
+    const fetchSpy = vi.fn(async () => okResponse());
+    vi.stubGlobal('fetch', fetchSpy);
+    await collect(guardReq('gemini-9-xenon', true));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not apply to another provider using an assist-lane name', async () => {
+    const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, headers: new Headers(), body: null }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await collect({ ...guardReq('gemini-3.8-flash', true), provider: 'gemini', proxyBaseUrl: undefined });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Change 6: when the SemperScribe local host serves the page, the proxy is
+// the page origin plus /api, so the user types no port.
+describe('gunnybot proxy derived from a loopback page origin', () => {
+  beforeEach(() => {
+    clearAllProxyUrls();
+  });
+
+  afterEach(() => {
+    clearAllProxyUrls();
+    vi.unstubAllGlobals();
+    setPageUrl(JSDOM_DEFAULT_URL);
+  });
+
+  it('returns origin plus /api on a loopback origin and null elsewhere', () => {
+    setPageUrl('http://127.0.0.1:51234/');
+    expect(defaultLoopbackProxyUrl('genaimil')).toBe('http://127.0.0.1:51234/api');
+    setPageUrl('http://localhost:8080/some/page');
+    expect(defaultLoopbackProxyUrl('genaimil')).toBe('http://localhost:8080/api');
+    setPageUrl('https://semperadmin.github.io/semperscribe/');
+    expect(defaultLoopbackProxyUrl('genaimil')).toBeNull();
+    setPageUrl('https://10.0.0.5/');
+    expect(defaultLoopbackProxyUrl('genaimil')).toBeNull();
+  });
+
+  // The host forwards to api.genai.mil only and passes Authorization
+  // through. A derived proxy for any other provider hands its key to the
+  // wrong service.
+  it('never derives a proxy for a provider other than GenAI.mil', async () => {
+    setPageUrl('http://127.0.0.1:51234/');
+    expect(defaultLoopbackProxyUrl('gemini')).toBeNull();
+    expect(defaultLoopbackProxyUrl('openai')).toBeNull();
+    expect(defaultLoopbackProxyUrl('azure')).toBeNull();
+    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/event-stream' }),
+      body: null,
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await collect({ ...baseReq, messages: [{ role: 'user', content: 'hi' }] });
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('generativelanguage.googleapis.com');
+  });
+
+  it('sends through the derived proxy when nothing is stored', async () => {
+    setPageUrl('http://127.0.0.1:51234/');
+    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }] }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await collect({
+      provider: 'genaimil',
+      model: 'gemini-3.8-flash-withtools',
+      apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
+      messages: [{ role: 'user', content: 'hi' }],
+      maxOutputTokens: 64,
+    });
+    expect(fetchSpy.mock.calls[0][0]).toBe('http://127.0.0.1:51234/api/v1/chat/completions');
+  });
+
+  it('prefers a stored proxy over the derived one', async () => {
+    setPageUrl('http://127.0.0.1:51234/');
+    setProxyUrl('genaimil', 'http://127.0.0.1:8443');
+    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: 'ready' }, finish_reason: 'stop' }] }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    await collect({
+      provider: 'genaimil',
+      model: 'gemini-3.8-flash-withtools',
+      apiKey: 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV',
+      messages: [{ role: 'user', content: 'hi' }],
+      maxOutputTokens: 64,
+    });
+    expect(fetchSpy.mock.calls[0][0]).toBe('http://127.0.0.1:8443/v1/chat/completions');
   });
 });
