@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Bot, Check, X, Square, Loader2 } from 'lucide-react';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { streamChat } from '@/lib/gunnybot/client';
+import { toPlainText } from '@/lib/gunnybot/plain-text';
 import { getSystemPrompt } from '@/lib/gunnybot/prompts';
 import { getKey } from '@/lib/gunnybot/keyring';
 import { clearedForEgress } from '@/lib/gunnybot/redaction';
@@ -81,7 +82,7 @@ export function GunnyBotRewriteControl({ content, onAccept }: GunnyBotRewriteCon
 
   const accept = () => {
     if (proposal && proposal.trim().length > 0) {
-      onAccept(proposal.trim());
+      onAccept(toPlainText(proposal));
     }
     setProposal(null);
   };
@@ -112,7 +113,7 @@ export function GunnyBotRewriteControl({ content, onAccept }: GunnyBotRewriteCon
         {streaming && <Loader2 className="h-3 w-3 animate-spin ml-auto" />}
       </div>
       <div className="text-sm font-serif whitespace-pre-wrap rounded bg-background border border-border p-2">
-        {proposal.length > 0 ? proposal : <span className="text-muted-foreground">...</span>}
+        {proposal.length > 0 ? toPlainText(proposal) : <span className="text-muted-foreground">...</span>}
       </div>
       <div className="flex gap-2">
         {streaming ? (

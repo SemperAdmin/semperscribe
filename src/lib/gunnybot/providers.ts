@@ -109,8 +109,9 @@ function joinSystem(req: GunnyRequest): string {
 }
 
 // Gemini: browser-direct CONDITIONAL per the Phase 0 verdict (0.6).
-// Key rides the query string and only content-type is sent, to keep the
-// CORS preflight minimal (a custom auth header can fail Google preflight).
+// The key rides the x-goog-api-key header, not the query string, so it stays
+// out of URLs and logs. Google answers the preflight for it, so it adds no
+// extra round trip.
 export const geminiAdapter: ProviderAdapter = {
   id: 'gemini',
   label: 'Google Gemini',

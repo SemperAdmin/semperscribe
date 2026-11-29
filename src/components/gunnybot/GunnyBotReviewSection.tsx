@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Bot, Square, Loader2, Sparkles } from 'lucide-react';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { streamChat } from '@/lib/gunnybot/client';
+import { toPlainText } from '@/lib/gunnybot/plain-text';
 import { getSystemPrompt } from '@/lib/gunnybot/prompts';
 import { buildContext } from '@/lib/gunnybot/context-builder';
 import { getKey } from '@/lib/gunnybot/keyring';
@@ -103,7 +104,7 @@ export function GunnyBotReviewSection({ documentType, subject, body, unavailable
         <div className="p-3 space-y-3">
           {output.length > 0 && (
             <div className="text-sm whitespace-pre-wrap rounded-md bg-muted/40 p-3 border border-border">
-              {output}
+              {toPlainText(output)}
             </div>
           )}
           <div className="flex items-center gap-2">

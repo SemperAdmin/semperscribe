@@ -28,6 +28,7 @@ import {
   defaultLoopbackProxyUrl,
 } from '@/lib/gunnybot/proxy-config';
 import type { GunnyProviderId } from '@/lib/gunnybot/types';
+import { dataNotice } from '@/lib/gunnybot/data-notice';
 import {
   HOST_SCRIPT_NAME,
   HOST_DEFAULT_ORIGIN,
@@ -407,7 +408,7 @@ export function GunnyBotSettings() {
       <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 flex gap-2">
         <ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
         <p className="text-xs text-muted-foreground">
-          What you send to GunnyBot leaves your browser and goes to your chosen provider under your key. Do not enter CUI, PII, or classified text.
+          What you send to GunnyBot leaves your browser and goes to your chosen provider under your key. {dataNotice(provider)}
         </p>
       </div>
     </div>

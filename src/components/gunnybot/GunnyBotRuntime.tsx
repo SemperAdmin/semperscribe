@@ -93,8 +93,10 @@ export function GunnyBotRuntime() {
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
-          Cancel to edit the text first. This check looks only for SSN and EDIPI patterns and does not certify the
-          text is free of CUI, PII, or classified material.
+          Cancel to edit the text first. This check looks only for SSN and EDIPI patterns.{' '}
+          {provider === 'genaimil'
+            ? 'GenAI.mil is authorized for them, but it does not detect PHI or classified material, and this check does not certify the text is free of either.'
+            : 'It does not certify the text is free of CUI, PII, or classified material.'}
         </p>
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => settle(false)}>Cancel and edit</AlertDialogCancel>
