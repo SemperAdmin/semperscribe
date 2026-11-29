@@ -141,7 +141,7 @@ not copied:
 
 | `-proxy` (or `SEMPERSCRIBE_PROXY`) | Routes tried, in order |
 |---|---|
-| `auto` (default) | the proxy the Windows setting or PAC names, `quanproxy:8080`, `quanproxy:8443`, direct |
+| `auto` (default) | the site the PAC names on `:8080` then `:8443` (QUAN when none), the other sites on `:8080`, direct. A non-MCEN PAC proxy goes first. |
 | `quan`, `pndl`, `fstr` | that site on `:8080`, then `:8443`, then direct |
 | `http://host:port` | that proxy, then direct |
 | `none` | direct only |
@@ -158,10 +158,12 @@ tried. A request that reached the gateway is never sent on a second route,
 because a chat completion bills credits. The console logs the route that
 worked.
 
-**Port order is unconfirmed.** SIX's general client uses `:8443`, its
-GenAI.mil key setup uses `:8080` and measured 0.5 s through the proxy
-against 21 s direct. `:8080` goes first for that reason. The first run on
-MCEN settles it: read the "GenAI.mil reached via" console line.
+**Port order, measured on an MCEN workstation 2026-11-29** with
+`curl.exe` against `https://api.genai.mil/v1/models`, no key, one run each:
+`quanproxy:8080` 0.66 s with no sign-in, direct 5.5 s, `quanproxy:8443`
+9.4 s. Every route answered 401, so the gateway is reachable on all of
+them. The workstation's PAC sends HTTPS to the `:8443` chain, the slow
+one, so `auto` uses the site the PAC names but on `:8080` first.
 
 **No CGO.** `CGO_ENABLED=0` keeps it a single static file with no runtime,
 no installer, and no admin rights needed to run it.

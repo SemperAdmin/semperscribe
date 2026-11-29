@@ -336,10 +336,16 @@ func TestPlanRoutes(t *testing.T) {
 		sys  string
 		want string
 	}{
-		{"auto", "", "quanproxy:8080,quanproxy:8443,direct"},
-		{"auto", "pac.example:3128", "system proxy pac.example:3128,quanproxy:8080,quanproxy:8443,direct"},
-		// A PAC script naming QUAN itself is not tried twice.
-		{"auto", "quanproxy.mcdsus.mcds.usmc.mil:8080", "system proxy quanproxy.mcdsus.mcds.usmc.mil:8080,quanproxy:8443,direct"},
+		{"auto", "", "quanproxy:8080,quanproxy:8443,pndlproxy:8080,fstrproxy:8080,direct"},
+		{"auto", "pac.example:3128", "system proxy pac.example:3128,quanproxy:8080,quanproxy:8443,pndlproxy:8080,fstrproxy:8080,direct"},
+		// The MCEN PAC sends HTTPS to quan :8443, measured at 9.4 s against
+		// 0.66 s on :8080. The same site's :8080 goes first, and :8443 is
+		// not tried twice.
+		{"auto", "quanproxy.mcdsus.mcds.usmc.mil:8443", "quanproxy:8080,quanproxy:8443,pndlproxy:8080,fstrproxy:8080,direct"},
+		// A Pendleton workstation stays on its own site first.
+		{"auto", "PNDLPROXY.mcdsus.mcds.usmc.mil:8443", "pndlproxy:8080,pndlproxy:8443,quanproxy:8080,fstrproxy:8080,direct"},
+		// A site proxy on a port outside the known pair is kept, after them.
+		{"auto", "fstrproxy.mcdsus.mcds.usmc.mil:3128", "fstrproxy:8080,fstrproxy:8443,system proxy fstrproxy.mcdsus.mcds.usmc.mil:3128,quanproxy:8080,pndlproxy:8080,direct"},
 		{"pndl", "pac.example:3128", "pndlproxy:8080,pndlproxy:8443,direct"},
 		{"none", "pac.example:3128", "direct"},
 		{"http://10.1.2.3:8080", "", "10.1.2.3:8080,direct"},
