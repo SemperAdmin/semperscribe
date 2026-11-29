@@ -1,6 +1,6 @@
 """Tests for semperscribe_host.py. Standard library only.
 
-Run:  python -m unittest -v test_semperscribe_host
+Run:  python -I -m unittest discover -s host-python -p "test_*.py"
 
 The TLS cases need the openssl command to make a throwaway certificate for
 localhost. They skip, loudly, where it is missing.
@@ -171,15 +171,25 @@ def start_host(outbound, api_port, webroot=None, site_port=None):
 
 
 def call(srv, method, path, body=None, headers=None):
-    c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=20)
     hdrs = {"Authorization": "Bearer " + KEY, "Content-Type": "application/json"}
     hdrs.update(headers or {})
     hdrs = {k: v for k, v in hdrs.items() if v is not None}
-    c.request(method, path, body=body, headers=hdrs)
-    r = c.getresponse()
-    data = r.read()
-    c.close()
-    return r, data
+    # A refusal closes the connection with the request body unread. On Windows
+    # that can reset the socket before the client reads the 4xx, which is a
+    # test-client race, not a host fault (the refusal tests assert the gateway
+    # saw nothing). Retry the whole exchange a few times.
+    for attempt in range(4):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=20)
+        try:
+            c.request(method, path, body=body, headers=hdrs)
+            r = c.getresponse()
+            data = r.read()
+            return r, data
+        except (ConnectionAbortedError, ConnectionResetError, http.client.RemoteDisconnected):
+            if attempt == 3:
+                raise
+        finally:
+            c.close()
 
 
 # ---------------------------------------------------------------- unit
@@ -202,6 +212,25 @@ class ProxyModeTests(unittest.TestCase):
         self.assertEqual(names("pndl"), "pndlproxy:8080,pndlproxy:8443,direct")
         self.assertEqual(names("none"), "direct")
         self.assertEqual(names("http://10.1.2.3:3128"), "10.1.2.3:3128,direct")
+
+
+class ExplainFailureTests(unittest.TestCase):
+    def test_tls_eof_is_explained(self):
+        for err in (ssl.SSLEOFError(8, "EOF occurred in violation of protocol (_ssl.c:2406)"),
+                    ConnectionResetError(10054, "reset")):
+            msg = h.explain_failure(err)
+            self.assertIn("closed before it finished", msg)
+            self.assertIn("government network", msg)
+            self.assertNotIn("Could not connect:", msg)
+
+    def test_mirror_keeps_only_versioned_files(self):
+        self.assertFalse(h.mirror_cacheable("/", "text/html; charset=utf-8"))
+        self.assertFalse(h.mirror_cacheable("/assets/x.html", "text/html"))
+        self.assertFalse(h.mirror_cacheable("/service-worker.js", "text/javascript"))
+        self.assertTrue(h.mirror_cacheable("/_next/static/chunks/a1b2.js", "text/javascript"))
+        self.assertTrue(h.mirror_cacheable("/assets/main-CN6fYquJ.css", "text/css"))
+        self.assertTrue(h.mirror_cacheable("/lib/icons.js?v=4", "text/javascript"))
+        self.assertFalse(h.mirror_cacheable("/lib/icons.js?view=1", "text/javascript"))
 
 
 class Explain401Tests(unittest.TestCase):
@@ -314,9 +343,14 @@ class HostTests(unittest.TestCase):
         srv = self.host("none", b.port)
         c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
         c.request("POST", "/api/v1/chat/completions", body=b'{"x":1}', headers={"Content-Type": "application/json"})
-        r = c.getresponse()
-        r.read()
-        self.assertEqual(r.status, 401)
+        try:
+            r = c.getresponse()
+            r.read()
+            self.assertEqual(r.status, 401)
+        except (ConnectionAbortedError, ConnectionResetError, http.client.RemoteDisconnected):
+            # Windows can reset the socket before the 401 is read, because the
+            # refusal closes with the body unread. test_gate covers the 401.
+            c.close()
         # http.client reconnects when the server closed; the next request
         # must parse cleanly and reach the gateway once.
         c.request("POST", "/api/v1/chat/completions", body=b"{}",
@@ -326,6 +360,22 @@ class HostTests(unittest.TestCase):
         c.close()
         self.assertEqual(r.status, 200)
         self.assertEqual(len(b.hits), 1)
+
+    def test_rebound_host_name_refused(self):
+        # DNS rebinding: another site's name pointed at 127.0.0.1 arrives with
+        # that name in Host and its own origin's Sec-Fetch-Site "same-origin".
+        b = self.backend(lambda s, body: reply(s, 200, b"{}"))
+        srv = self.host("none", b.port)
+        port = srv.server_address[1]
+        for method, path, body in (("POST", "/api/v1/chat/completions", b"{}"),
+                                   ("GET", "/api/v1/models", None),
+                                   ("GET", "/", None)):
+            r, _ = call(srv, method, path, body, {"Host": "evil.example:%d" % port,
+                                                  "Sec-Fetch-Site": "same-origin"})
+            self.assertEqual(r.status, 421, method + " " + path)
+        r, _ = call(srv, "GET", "/api/v1/models", None, {"Host": "localhost:%d" % port})
+        self.assertEqual(r.status, 421)
+        self.assertEqual(b.hits, [], "a rebound request reached the gateway")
 
     def test_same_origin_passes(self):
         b = self.backend(lambda s, body: reply(s, 200, b"{}", [("Content-Type", "application/json")]))
@@ -461,6 +511,7 @@ class HostTests(unittest.TestCase):
         r, data = call(srv, "GET", "/")
         self.assertEqual((r.status, data), (200, b"<p>home</p>"))
         self.assertEqual(r.headers["Cache-Control"], "no-store")
+        self.assertEqual(r.headers["X-Frame-Options"], "SAMEORIGIN")
         self.assertIn("connect-src 'self'", r.headers["Content-Security-Policy"])
         r, _ = call(srv, "GET", "/privacy")
         self.assertEqual(r.status, 301)
@@ -480,6 +531,8 @@ class HostTests(unittest.TestCase):
                 reply(s, 301, b"", [("Location", "https://localhost:%d/privacy/" % site.port)])
             elif s.path == "/":
                 reply(s, 200, b"<p>live</p>", [("Content-Type", "text/html"), ("Set-Cookie", "a=b")])
+            elif s.path == "/assets/app-3f9a.css":
+                reply(s, 200, b"a{}", [("Content-Type", "text/css")])
             else:
                 reply(s, 404, b"nf", [("Content-Type", "text/plain")])
         site = self.backend(fn)
@@ -491,7 +544,11 @@ class HostTests(unittest.TestCase):
         self.assertIsNone(r.headers.get("Set-Cookie"))
         self.assertNotIn("Authorization", site.hits[0][2], "credentials sent to the site")
         call(srv, "GET", "/", headers={"Authorization": None})
-        self.assertEqual(len(site.hits), 1, "second load not served from memory")
+        self.assertEqual(len(site.hits), 2, "a page must be fetched fresh, not kept across a deploy")
+        call(srv, "GET", "/assets/app-3f9a.css", headers={"Authorization": None})
+        call(srv, "GET", "/assets/app-3f9a.css", headers={"Authorization": None})
+        self.assertEqual(len(site.hits), 3,
+                         "versioned asset not served from memory")
         r, _ = call(srv, "GET", "/privacy", headers={"Authorization": None})
         self.assertEqual((r.status, r.headers["Location"]), (301, "/privacy/"))
         r, _ = call(srv, "GET", "/missing", headers={"Authorization": None})
