@@ -54,8 +54,11 @@ Python runtime.
 
 Nothing. The Phase 1 proxy plumbing already shipped does the whole job.
 
-The user opens GunnyBot settings and sets the provider proxy URL to the
-address the binary prints:
+Since 2026-11-28 GunnyBot derives the proxy URL from the page origin when
+the host serves the page (`defaultLoopbackProxyUrl` in
+`src/lib/gunnybot/proxy-config.ts`), so the user types nothing. The URL it
+derives, and the one a user would type for a page opened some other way, is
+the address the binary prints:
 
 ```
 http://127.0.0.1:8765/api
@@ -69,9 +72,6 @@ same origin, so the call is same-origin and no CORS logic runs at all.
 `normalizeProxyUrl` accepts that URL as written. `proxy-config.ts` stores
 it per provider, so Gemini keeps going browser-direct and is untouched.
 
-Optional later refinement: have the host inject the port into the page at
-serve time so the field self-populates. Not required, and it adds a
-build-time coupling, so leave it until someone asks.
 
 ---
 
@@ -132,6 +132,37 @@ tag. `ieproxy.GetProxyFunc()` calls
 the static WinINET setting, an explicit PAC URL, and WPAD, in that order.
 Same resolution order AegisCode implements by hand.
 
+**MCEN site proxies and Windows sign-in (2026-11-29, `routes.go`,
+`connect.go`).** Many MCEN machines leave the Windows proxy setting off and
+reach outside services through a site proxy that wants the user's Windows
+sign-in, which Go's transport does not speak. The host follows the method of
+the SIX client (installed 1.4.82, `src/core/rawHttp.ts`), re-implemented,
+not copied:
+
+| `-proxy` (or `SEMPERSCRIBE_PROXY`) | Routes tried, in order |
+|---|---|
+| `auto` (default) | the proxy the Windows setting or PAC names, `quanproxy:8080`, `quanproxy:8443`, direct |
+| `quan`, `pndl`, `fstr` | that site on `:8080`, then `:8443`, then direct |
+| `http://host:port` | that proxy, then direct |
+| `none` | direct only |
+
+Site hosts are `quanproxy`, `pndlproxy` and `fstrproxy` under
+`.mcdsus.mcds.usmc.mil`. The host opens the CONNECT tunnel itself and
+answers a 407 with SSPI (`github.com/alexbrainman/sspi`), preferring
+Negotiate (Kerberos) over NTLM. It signs in as the logged-on user: no
+password is read or stored. The proxy sees only the CONNECT line, the API
+key stays inside TLS.
+
+A route that cannot be OPENED is skipped for five minutes and the next is
+tried. A request that reached the gateway is never sent on a second route,
+because a chat completion bills credits. The console logs the route that
+worked.
+
+**Port order is unconfirmed.** SIX's general client uses `:8443`, its
+GenAI.mil key setup uses `:8080` and measured 0.5 s through the proxy
+against 21 s direct. `:8080` goes first for that reason. The first run on
+MCEN settles it: read the "GenAI.mil reached via" console line.
+
 **No CGO.** `CGO_ENABLED=0` keeps it a single static file with no runtime,
 no installer, and no admin rights needed to run it.
 
@@ -149,11 +180,13 @@ the CORS abort cost weeks. Every failure path names a cause and an action.
 | Cross-site `Sec-Fetch-Site` | 403, cross-site request refused |
 | Path outside the allowlist | 404, names the path |
 | Wrong method | 405, names the right one |
-| Upstream 401 | STARK keys lock and need a CAC unlock, with the docs URL |
+| Upstream 401 | STARK keys expire, check or reissue at the docs URL, with the request ID |
 | Upstream 503 with HTML | You are off the government network, with the reason |
 | TLS failure | Machine certificate store problem, report it, not an app bug |
 | DNS failure | Confirm you are on the government network |
 | Proxy refusal | The site proxy refused, this host is fenced |
+| Proxy sign-in refused (407) | Names the reason, suggests another `-proxy` site or `none` |
+| Every route failed | Names each route tried and the last failure |
 | Timeout | No answer in time, check network and proxy settings |
 
 The 503 case is measured, not guessed. On 2026-09-20 the gateway answered
@@ -207,14 +240,16 @@ The user double-clicks `SemperScribe.exe`. A console window prints:
 
 ```
 SemperScribe is running at http://127.0.0.1:52341
-In GunnyBot settings set the provider proxy URL to:
-    http://127.0.0.1:52341/api
+GunnyBot detects its proxy automatically when opened from this address.
+Proxy URL, if you ever need it by hand: http://127.0.0.1:52341/api
+Outbound proxy setting: auto. Start with -proxy quan, pndl, fstr, or none to change it.
 Leave this window open. Close it to stop.
 ```
 
 The browser opens on its own. Port 0 picks a free port, so nothing
 collides. Pass `-port 8765` for a stable address worth writing in a guide,
-and `-no-open` for a headless run.
+and `-no-open` for a headless run. Pass `-proxy pndl` (or set
+`SEMPERSCRIBE_PROXY=pndl`) at another site.
 
 ---
 
@@ -251,5 +286,9 @@ and `-no-open` for a headless run.
 | `main.go` | Server, allowlist, origin checks, forwarder, error mapping |
 | `proxy_windows.go` | WinINET and PAC resolution through go-ieproxy |
 | `proxy_other.go` | Environment fallback for non-Windows builds |
-| `go.mod` | One direct dependency |
+| `routes.go` | `-proxy` modes, route order, dead-route cooldown, no-replay failover |
+| `connect.go` | CONNECT tunnel with the 407 sign-in exchange |
+| `proxyauth_windows.go` | Windows sign-in to the proxy through SSPI |
+| `proxyauth_other.go` | No sign-in off Windows |
+| `go.mod` | Two direct dependencies |
 | `webroot/` | Build output, staged from `out/`, embedded at compile time |
