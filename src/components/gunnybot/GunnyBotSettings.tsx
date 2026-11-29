@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { KeyRound, Check, Loader2, ShieldAlert, Server, XCircle, Globe } from 'lucide-react';
+import { KeyRound, Check, Loader2, ShieldAlert, Server, XCircle, Globe, Download, Copy } from 'lucide-react';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { getAdapter } from '@/lib/gunnybot/providers';
 import { streamChat } from '@/lib/gunnybot/client';
@@ -28,6 +28,12 @@ import {
   defaultLoopbackProxyUrl,
 } from '@/lib/gunnybot/proxy-config';
 import type { GunnyProviderId } from '@/lib/gunnybot/types';
+import {
+  HOST_SCRIPT_NAME,
+  HOST_DEFAULT_ORIGIN,
+  HOST_LAUNCH_COMMAND,
+  hostScriptHref,
+} from '@/lib/gunnybot/local-host';
 import { useToast } from '@/hooks/use-toast';
 import { isEdmsMode, EDMS_ALLOWED_PROVIDER } from '@/lib/edms-mode';
 
@@ -288,13 +294,11 @@ export function GunnyBotSettings() {
                     this draft until the proxy is running. Switching providers is not permitted here.
                   </p>
                 )}
-                <p>
-                  Run the SemperScribe local proxy, then paste its address below. Prefer the
-                  127.0.0.1 form over localhost.
-                </p>
               </div>
             </div>
           )}
+
+          {proxyMissing && <LocalHostSetup onCopied={() => toast({ title: 'Command copied' })} />}
 
           {proxySaved === null && autoProxy !== null && (
             <div className="space-y-1">
@@ -403,6 +407,76 @@ export function GunnyBotSettings() {
           What you send to GunnyBot leaves your browser and goes to your chosen provider under your key. Do not enter CUI, PII, or classified text.
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Setup steps for the SemperScribe local host, shown while GenAI.mil has no
+ * proxy. The page served by the host detects the proxy on its own
+ * (defaultLoopbackProxyUrl), so after these steps the user only types the key.
+ */
+function LocalHostSetup({ onCopied }: { onCopied: () => void }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(HOST_LAUNCH_COMMAND);
+      onCopied();
+    } catch {
+      // Clipboard refused (policy or an old browser). The command is in a
+      // selectable box, so the user copies it by hand.
+    }
+  };
+  return (
+    <div className="rounded-md border border-border bg-muted/30 p-3 space-y-3 text-xs" data-testid="local-host-setup">
+      <p className="font-semibold text-foreground">Set up GunnyBot for GenAI.mil on this computer</p>
+      <p className="text-muted-foreground">
+        GenAI.mil only answers through a small helper running on your own computer. You set it up
+        once. It needs Python 3.9 or later; Anaconda counts. Check that your command allows running
+        it before you start.
+      </p>
+      <ol className="list-decimal pl-4 space-y-3 text-muted-foreground">
+        <li className="space-y-1">
+          <p>Download the helper and save it in your Downloads folder.</p>
+          <Button asChild variant="outline" size="sm">
+            <a href={hostScriptHref()} download={HOST_SCRIPT_NAME}>
+              <Download className="w-3 h-3 mr-1" /> Download {HOST_SCRIPT_NAME}
+            </a>
+          </Button>
+          <p className="text-[10px]">
+            If the browser warns that the file is not commonly downloaded, choose Keep.
+          </p>
+        </li>
+        <li className="space-y-1">
+          <p>
+            Open PowerShell from the Start menu, paste this command, and press Enter. It finds
+            Python, Anaconda included, and starts the helper.
+          </p>
+          <pre
+            aria-label="PowerShell command"
+            className="whitespace-pre-wrap break-all rounded bg-background border border-input p-2 font-mono text-[10px] text-foreground select-all"
+          >
+            {HOST_LAUNCH_COMMAND}
+          </pre>
+          <Button variant="outline" size="sm" onClick={copy}>
+            <Copy className="w-3 h-3 mr-1" /> Copy command
+          </Button>
+          <p className="text-[10px]">
+            Saved the file somewhere else? Change the path at the end of the command.
+          </p>
+        </li>
+        <li>
+          A new SemperScribe tab opens at <span className="font-mono">{HOST_DEFAULT_ORIGIN}</span>.
+          Use GunnyBot in that tab: it finds the helper by itself. Paste your key there, Save, then
+          Test connection.
+        </li>
+        <li>Keep the PowerShell window open while you use GunnyBot. Closing it stops the helper.</li>
+      </ol>
+      <p className="text-[10px] text-muted-foreground">
+        The browser keeps saved documents separately for each address. To bring documents from this
+        tab into the helper&apos;s tab, use Export, Save as Data Package here, then File, Import
+        Data Package there. If GenAI.mil says the key is locked, open the unlock link it gives and sign in with
+        your CAC.
+      </p>
     </div>
   );
 }

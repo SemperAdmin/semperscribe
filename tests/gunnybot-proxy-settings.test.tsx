@@ -55,6 +55,16 @@ describe('GunnyBotSettings proxy control', () => {
     expect(test.disabled).toBe(true);
   });
 
+  it('offers the local host download and the launch command when GenAI.mil has no proxy', () => {
+    render(<GunnyBotSettings />);
+    const link = screen.getByRole('link', { name: /download semperscribe_host\.py/i }) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toMatch(/\/downloads\/semperscribe_host\.py$/);
+    expect(link.getAttribute('download')).toBe('semperscribe_host.py');
+    expect(screen.getByLabelText('PowerShell command').textContent).toContain('semperscribe_host.py');
+    expect(screen.getByText(/127\.0\.0\.1:8765/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /copy command/i })).toBeTruthy();
+  });
+
   it('drops the warning and re-arms Test connection once a proxy is saved', () => {
     keyring.setKey('genaimil', 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
     useGunnyStore.setState({ keyPresent: true });
@@ -164,6 +174,8 @@ describe('GunnyBotSettings on a loopback page origin', () => {
     expect(screen.queryByText(/will not work until you set a proxy URL/i)).toBeNull();
     expect(screen.getByText(/detected automatically/i)).toBeTruthy();
     expect(screen.getByText('http://127.0.0.1:51234/api')).toBeTruthy();
+    // Already on the helper's page: no setup steps.
+    expect(screen.queryByTestId('local-host-setup')).toBeNull();
     const test = screen.getByRole('button', { name: /test connection/i }) as HTMLButtonElement;
     expect(test.disabled).toBe(false);
     // Derived, not saved: no saved badge and nothing written to storage.

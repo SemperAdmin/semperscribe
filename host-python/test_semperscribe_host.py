@@ -232,6 +232,35 @@ class Explain401Tests(unittest.TestCase):
         self.assertNotIn("\x07", got)
 
 
+class BindTests(unittest.TestCase):
+    def setUp(self):
+        self.busy = socket.socket()
+        self.busy.bind(("127.0.0.1", 0))
+        self.busy.listen(1)
+        self.port = self.busy.getsockname()[1]
+
+    def tearDown(self):
+        self.busy.close()
+
+    def outbound(self):
+        return h.Outbound(h.parse_proxy_mode("none"), log=quiet)
+
+    def test_default_port_falls_back_when_taken(self):
+        srv, fell_back = h.bind_server(self.port, False, self.outbound())
+        try:
+            self.assertTrue(fell_back)
+            self.assertNotEqual(srv.server_address[1], self.port)
+        finally:
+            srv.server_close()
+
+    def test_explicit_port_taken_is_an_error(self):
+        with self.assertRaises(OSError):
+            h.bind_server(self.port, True, self.outbound())
+
+    def test_default_port_is_8765(self):
+        self.assertEqual(h.DEFAULT_PORT, 8765)
+
+
 # ---------------------------------------------------------------- integration
 
 
