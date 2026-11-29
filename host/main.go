@@ -249,15 +249,11 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	// still carries the expiry headers and the request ID.
 	copyForwardedHeaders(w.Header(), res.Header)
 
-	// STARK documents key EXPIRATION, announced seven days out through
-	// X-Stark-Key-Expiring-Soon. An earlier note claimed keys also lock on
-	// a schedule and need a CAC unlock. That is not in the published
-	// documentation, so the message says only what is documented.
+	// A 401 carries the gateway's own reason, and for a locked key the
+	// link that unlocks it. See explain401.
 	if res.StatusCode == http.StatusUnauthorized {
-		writeErr(w, http.StatusUnauthorized, withRequestID(
-			"GenAI.mil refused the key with 401. STARK keys expire. "+
-				"Check the key, or reissue it, at https://genai.mil/stark/user-ui/docs, then save it again in GunnyBot settings and retry.",
-			res))
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+		writeErr(w, http.StatusUnauthorized, withRequestID(explain401(body), res))
 		return
 	}
 
@@ -281,6 +277,67 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(res.StatusCode)
 	_, _ = io.Copy(w, res.Body)
+}
+
+// explain401 turns the gateway's 401 body into a message naming the fix.
+//
+// STARK keys LOCK and need a CAC unlock, as well as expiring. Measured on
+// an MCEN workstation 2026-11-29, a locked key returned:
+//
+//	{"error":{"type":"unauthorized","message":"API key locked - visit the
+//	 unlock URL to re-enable your key","param":null,"code":null,
+//	 "unlock_url":"https://genai.mil/stark/user-ui/unlock/<uuid>"}}
+//
+// An earlier version of this host dropped that body and said only that
+// keys expire, which hid the one link the user needed. The unlock URL is
+// passed on only when it points at https://genai.mil/stark/, so a tampered
+// body cannot put another link in front of the user.
+func explain401(body []byte) string {
+	var parsed struct {
+		Error struct {
+			Message   string `json:"message"`
+			UnlockURL string `json:"unlock_url"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(body, &parsed)
+	msg := cleanText(parsed.Error.Message, 300)
+	if u := trustedUnlockURL(parsed.Error.UnlockURL); u != "" {
+		reason := "GenAI.mil locked this key"
+		if msg != "" {
+			reason += " (" + msg + ")"
+		}
+		return reason + ". Open this link, sign in with your CAC to unlock the key, then retry: " + u
+	}
+	if msg != "" {
+		return "GenAI.mil refused the key with 401: " + msg + ". Check, unlock or reissue the key at " +
+			"https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry."
+	}
+	return "GenAI.mil refused the key with 401. STARK keys expire and can be locked. Check, unlock or " +
+		"reissue the key at https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry."
+}
+
+func trustedUnlockURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.Host != "genai.mil" ||
+		!strings.HasPrefix(u.Path, "/stark/") || u.User != nil || u.Fragment != "" {
+		return ""
+	}
+	return u.String()
+}
+
+// cleanText drops control characters and caps the length of text taken
+// from a response body before it is shown to the user.
+func cleanText(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(s))
+	if len(s) > max {
+		s = s[:max] + "..."
+	}
+	return s
 }
 
 // copyForwardedHeaders copies the allowlisted gateway headers, and only

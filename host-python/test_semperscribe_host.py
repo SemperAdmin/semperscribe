@@ -204,6 +204,34 @@ class ProxyModeTests(unittest.TestCase):
         self.assertEqual(names("http://10.1.2.3:3128"), "10.1.2.3:3128,direct")
 
 
+class Explain401Tests(unittest.TestCase):
+    # The measured locked-key body, 2026-11-29.
+    LOCKED = (b'{"error":{"type":"unauthorized","message":"API key locked - visit the unlock URL to '
+              b're-enable your key","param":null,"code":null,"unlock_url":'
+              b'"https://genai.mil/stark/user-ui/unlock/9a6aca68-5668-4e56-bf9f-e0e32cd7b927"}}')
+
+    def test_locked_key_gives_unlock_link(self):
+        got = h.explain_401(self.LOCKED)
+        for want in ("locked", "CAC", "https://genai.mil/stark/user-ui/unlock/9a6aca68-5668-4e56-bf9f-e0e32cd7b927"):
+            self.assertIn(want, got)
+
+    def test_foreign_unlock_link_refused(self):
+        for bad in ("https://evil.example/stark/unlock/1", "http://genai.mil/stark/user-ui/unlock/1",
+                    "https://genai.mil.evil.example/stark/user-ui/unlock/1",
+                    "https://user@genai.mil/stark/user-ui/unlock/1", "https://genai.mil/other/unlock/1"):
+            body = json.dumps({"error": {"message": "API key locked", "unlock_url": bad}}).encode()
+            got = h.explain_401(body)
+            self.assertNotIn(bad, got)
+            self.assertNotIn("Open this link", got)
+            self.assertIn("API key locked", got)
+
+    def test_no_body_and_control_characters(self):
+        self.assertIn("expire and can be locked", h.explain_401(b""))
+        got = h.explain_401(json.dumps({"error": {"message": "bad\nkey\x07"}}).encode())
+        self.assertNotIn("\n", got)
+        self.assertNotIn("\x07", got)
+
+
 # ---------------------------------------------------------------- integration
 
 
@@ -369,7 +397,7 @@ class HostTests(unittest.TestCase):
 
         def fn(s, body):
             if state.get("mode") == 401:
-                reply(s, 401, b'{"error":"x"}', [("x-request-id", "req-9"), ("X-Stark-Key-Expires-At", "2027-01-01")])
+                reply(s, 401, Explain401Tests.LOCKED, [("x-request-id", "req-9"), ("X-Stark-Key-Expires-At", "2027-01-01")])
             else:
                 reply(s, 503, b"<html>blocked</html>", [("Content-Type", "text/html"), ("x-request-id", "req-8")])
         b = self.backend(fn)
@@ -377,7 +405,7 @@ class HostTests(unittest.TestCase):
         state["mode"] = 401
         r, data = call(srv, "POST", "/api/v1/chat/completions", b"{}")
         self.assertEqual(r.status, 401)
-        self.assertIn("STARK keys expire", json.loads(data)["error"])
+        self.assertIn("/stark/user-ui/unlock/9a6aca68", json.loads(data)["error"])
         self.assertIn("req-9", json.loads(data)["error"])
         self.assertEqual(r.headers["X-Stark-Key-Expires-At"], "2027-01-01")
         state["mode"] = 503

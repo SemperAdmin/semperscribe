@@ -46,3 +46,45 @@ func TestWithRequestID(t *testing.T) {
 		t.Errorf("message changed with no request ID: %q", got)
 	}
 }
+
+// The measured locked-key body, 2026-11-29.
+const lockedBody = `{"error":{"type":"unauthorized","message":"API key locked - visit the unlock URL to re-enable your key","param":null,"code":null,"unlock_url":"https://genai.mil/stark/user-ui/unlock/9a6aca68-5668-4e56-bf9f-e0e32cd7b927"}}`
+
+func TestExplain401LockedKeyGivesUnlockLink(t *testing.T) {
+	got := explain401([]byte(lockedBody))
+	for _, want := range []string{"locked", "CAC", "https://genai.mil/stark/user-ui/unlock/9a6aca68-5668-4e56-bf9f-e0e32cd7b927"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
+		}
+	}
+}
+
+func TestExplain401RefusesForeignUnlockLink(t *testing.T) {
+	for _, bad := range []string{
+		"https://evil.example/stark/unlock/1",
+		"http://genai.mil/stark/user-ui/unlock/1",
+		"https://genai.mil.evil.example/stark/user-ui/unlock/1",
+		"https://user@genai.mil/stark/user-ui/unlock/1",
+		"https://genai.mil/other/unlock/1",
+	} {
+		body := `{"error":{"message":"API key locked","unlock_url":"` + bad + `"}}`
+		got := explain401([]byte(body))
+		if strings.Contains(got, bad) || strings.Contains(got, "Open this link") {
+			t.Errorf("passed on %q: %q", bad, got)
+		}
+		if !strings.Contains(got, "API key locked") {
+			t.Errorf("dropped the gateway message: %q", got)
+		}
+	}
+}
+
+func TestExplain401WithoutBody(t *testing.T) {
+	got := explain401(nil)
+	if !strings.Contains(got, "expire and can be locked") {
+		t.Errorf("got %q", got)
+	}
+	got = explain401([]byte(`{"error":{"message":"bad\nkey\u0007"}}`))
+	if strings.ContainsAny(got, "\n\a") {
+		t.Errorf("control characters kept: %q", got)
+	}
+}

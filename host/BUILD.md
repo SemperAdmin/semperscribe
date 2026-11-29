@@ -182,7 +182,7 @@ the CORS abort cost weeks. Every failure path names a cause and an action.
 | Cross-site `Sec-Fetch-Site` | 403, cross-site request refused |
 | Path outside the allowlist | 404, names the path |
 | Wrong method | 405, names the right one |
-| Upstream 401 | STARK keys expire, check or reissue at the docs URL, with the request ID |
+| Upstream 401 | The gateway's own reason. A locked key names its CAC unlock link (`https://genai.mil/stark/...` only), with the request ID |
 | Upstream 503 with HTML | You are off the government network, with the reason |
 | TLS failure | Machine certificate store problem, report it, not an app bug |
 | DNS failure | Confirm you are on the government network |

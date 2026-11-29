@@ -323,6 +323,54 @@ class Outbound:
         return res.status, res.reason, res.getheaders(), data
 
 
+def _clean_text(text, limit=300) -> str:
+    text = "".join(ch for ch in str(text).strip() if ch >= " " and ch != "\x7f")
+    return text[:limit] + "..." if len(text) > limit else text
+
+
+def _trusted_unlock_url(raw) -> str:
+    if not isinstance(raw, str):
+        return ""
+    u = urllib.parse.urlsplit(raw.strip())
+    if (u.scheme != "https" or u.netloc != "genai.mil" or not u.path.startswith("/stark/")
+            or u.fragment):
+        return ""
+    return urllib.parse.urlunsplit(u)
+
+
+def explain_401(body: bytes) -> str:
+    """Turn the gateway's 401 body into a message naming the fix.
+
+    STARK keys LOCK and need a CAC unlock, as well as expiring. Measured on
+    an MCEN workstation 2026-11-29, a locked key returned:
+
+        {"error":{"type":"unauthorized","message":"API key locked - visit the
+         unlock URL to re-enable your key","param":null,"code":null,
+         "unlock_url":"https://genai.mil/stark/user-ui/unlock/<uuid>"}}
+
+    The unlock link is passed on only when it points at
+    https://genai.mil/stark/, so a tampered body cannot put another link in
+    front of the user.
+    """
+    err = {}
+    try:
+        parsed = json.loads(body.decode("utf-8", "replace"))
+        if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
+            err = parsed["error"]
+    except ValueError:
+        pass
+    msg = _clean_text(err.get("message") or "")
+    unlock = _trusted_unlock_url(err.get("unlock_url"))
+    if unlock:
+        reason = "GenAI.mil locked this key" + (" (%s)" % msg if msg else "")
+        return reason + ". Open this link, sign in with your CAC to unlock the key, then retry: " + unlock
+    if msg:
+        return ("GenAI.mil refused the key with 401: %s. Check, unlock or reissue the key at "
+                "https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry." % msg)
+    return ("GenAI.mil refused the key with 401. STARK keys expire and can be locked. Check, unlock or "
+            "reissue the key at https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry.")
+
+
 def explain_failure(err: BaseException) -> str:
     """Turn a transport failure into something a Marine can act on."""
     prefix = ""
@@ -527,10 +575,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return msg + (" Request ID %s, quote it on a STARK support ticket." % request_id if request_id else "")
 
         if status == 401:
-            return self._write_err(401, with_id(
-                "GenAI.mil refused the key with 401. STARK keys expire. Check the key, or reissue it, at "
-                "https://genai.mil/stark/user-ui/docs, then save it again in GunnyBot settings and retry."
-            ), forwarded)
+            return self._write_err(401, with_id(explain_401(data)), forwarded)
         # The fence: off the government network the gateway answers 503 with
         # an HTML block page. Name the cause instead of passing HTML along.
         if status == 503 and "text/html" in lower.get("content-type", ""):
