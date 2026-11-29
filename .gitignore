@@ -74,3 +74,7 @@ test-results/
 playwright-report/
 coverage/
 .superpowers/
+
+# Python bytecode (host-python/)
+__pycache__/
+*.pyc
