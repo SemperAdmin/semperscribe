@@ -35,6 +35,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -90,7 +91,15 @@ var sessionOrigin string
 func main() {
 	port := flag.Int("port", 0, "loopback port, 0 picks a free one")
 	noOpen := flag.Bool("no-open", false, "do not launch a browser")
+	proxyFlag := flag.String("proxy", os.Getenv("SEMPERSCRIBE_PROXY"),
+		"outbound route: auto (default), quan, pndl, fstr, none, or http://host:port. Also read from SEMPERSCRIBE_PROXY.")
 	flag.Parse()
+
+	mode, err := parseProxyMode(*proxyFlag)
+	if err != nil {
+		log.Fatal(err)
+	}
+	outbound = newRouter(mode, systemProxy(), platformAuth)
 
 	// Loopback ONLY. Binding 0.0.0.0 would publish a GenAI.mil forwarder to
 	// the local network, which is the opposite of the point.
@@ -122,6 +131,7 @@ func main() {
 	fmt.Println("SemperScribe is running at " + sessionOrigin)
 	fmt.Println("GunnyBot detects its proxy automatically when opened from this address.")
 	fmt.Println("Proxy URL, if you ever need it by hand: " + sessionOrigin + "/api")
+	fmt.Println("Outbound proxy setting: " + mode.String() + ". Start with -proxy quan, pndl, fstr, or none to change it.")
 	fmt.Println("Leave this window open. Close it to stop.")
 
 	if !*noOpen {
@@ -138,31 +148,22 @@ func noStore(h http.Handler) http.Handler {
 	})
 }
 
-// client carries the Windows proxy resolution and, through the platform
-// verifier, the machine's certificate trust.
+// outbound sends every gateway request. It is built in main from the
+// -proxy setting. See routes.go for the route order and connect.go for the
+// proxy sign-in.
 //
 // TLS TRUST. On Windows, Go builds and validates chains with
 // CertGetCertificateChain, the same Windows API Chrome relies on, so roots
 // an organization installs through policy are honored with no extra code
-// and no certificate bundle shipped beside the binary. This is the problem
-// AegisCode had to solve in Python with a truststore shim. Go has it built
-// in. Do NOT set RootCAs: an explicit pool REPLACES the platform verifier
-// and breaks every ordinary site.
-//
-// PROXY. Go resolves only HTTP_PROXY and HTTPS_PROXY out of the box, which
-// misses the WinINET static setting and the PAC script a managed machine
-// actually uses. On Windows, replace the Proxy field with
-// ieproxy.GetProxyFunc() from github.com/mattn/go-ieproxy in a
-// windows-tagged file. Keep this default for every other platform.
-var client = &http.Client{
-	Timeout: 120 * time.Second,
-	Transport: &http.Transport{
-		Proxy:               systemProxy(),
-		MaxIdleConns:        10,
-		IdleConnTimeout:     90 * time.Second,
-		TLSHandshakeTimeout: 20 * time.Second,
-	},
-}
+// and no certificate bundle shipped beside the binary. Do NOT set RootCAs:
+// an explicit pool REPLACES the platform verifier and breaks every ordinary
+// site.
+var outbound *router
+
+// The largest request body forwarded. The body is held in memory so the
+// request can move to the next route when one cannot be opened. A chat
+// request is a few hundred kilobytes at most.
+const maxRequestBody = 8 << 20
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
@@ -218,21 +219,26 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 115*time.Second)
 	defer cancel()
 
-	// Body is streamed. Nothing is buffered to disk and nothing is logged.
-	req, err := http.NewRequestWithContext(ctx, r.Method, target, r.Body)
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "Could not build the upstream request.")
-		return
+	// The body is held in memory, never on disk, and never logged.
+	var body []byte
+	if r.Body != nil {
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
+		if err != nil {
+			writeErr(w, http.StatusRequestEntityTooLarge, "The request is larger than this host forwards.")
+			return
+		}
+		body = b
 	}
 	// Forward only what the gateway needs. The key passes through and is
 	// never stored, never written to disk, and never printed.
-	req.Header.Set("Authorization", auth)
+	header := http.Header{}
+	header.Set("Authorization", auth)
 	if ct := r.Header.Get("Content-Type"); ct != "" {
-		req.Header.Set("Content-Type", ct)
+		header.Set("Content-Type", ct)
 	}
-	req.Header.Set("Accept", "application/json")
+	header.Set("Accept", "application/json")
 
-	res, err := client.Do(req)
+	res, err := outbound.do(ctx, r.Method, target, body, header)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, explainDialFailure(err))
 		return
@@ -302,6 +308,21 @@ func withRequestID(msg string, res *http.Response) string {
 // anything, which is the same failure of legibility that made the browser
 // CORS abort so expensive to diagnose.
 func explainDialFailure(err error) string {
+	var pa *proxyAuthError
+	if errors.As(err, &pa) {
+		return "The site proxy asked for a Windows sign-in and refused it (" + pa.reason + "). " +
+			"Confirm you are logged on with your network account, or start SemperScribe with -proxy set to " +
+			"another site (quan, pndl, fstr) or to none."
+	}
+	prefix := ""
+	var ar *allRoutesError
+	if errors.As(err, &ar) {
+		prefix = "No route reached api.genai.mil (tried " + strings.Join(ar.tried, ", ") + "). Last failure: "
+	}
+	return prefix + explainTransport(err)
+}
+
+func explainTransport(err error) string {
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
 		return "No answer from api.genai.mil within the timeout. Confirm you are on the government network, " +
