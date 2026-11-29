@@ -60,6 +60,13 @@ describe('GunnyBotSettings proxy control', () => {
     const link = screen.getByRole('link', { name: /download semperscribe_host\.py/i }) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toMatch(/\/downloads\/semperscribe_host\.py$/);
     expect(link.getAttribute('download')).toBe('semperscribe_host.py');
+    const tab = screen.getByRole('link', { name: /open semperscribe_host\.py in a new tab/i }) as HTMLAnchorElement;
+    expect(tab.getAttribute('href')).toBe('https://semperscribe.app.cloud.gov/downloads/semperscribe_host.py');
+    expect(tab.getAttribute('target')).toBe('_blank');
+    expect(tab.getAttribute('rel')).toContain('noopener');
+    const bat = screen.getByRole('link', { name: /download start_semperscribe_host\.bat/i }) as HTMLAnchorElement;
+    expect(bat.getAttribute('href')).toMatch(/\/downloads\/start_semperscribe_host\.bat$/);
+    expect(bat.getAttribute('download')).toBe('start_semperscribe_host.bat');
     expect(screen.getByLabelText('PowerShell command').textContent).toContain('semperscribe_host.py');
     expect(screen.getByText(/127\.0\.0\.1:8765/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /copy command/i })).toBeTruthy();

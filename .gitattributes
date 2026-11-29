@@ -5,3 +5,7 @@
 # published templates are held byte for byte to the code, and the vendored PDF
 # worker to the installed package. Git detects binary files itself.
 * text=auto eol=lf
+
+# Windows batch files need CRLF: cmd.exe misreads labels and goto in LF-only
+# batch files. Served for download as public/downloads/*.bat.
+*.bat text eol=crlf

@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { KeyRound, Check, Loader2, ShieldAlert, Server, XCircle, Globe, Download, Copy } from 'lucide-react';
+import { KeyRound, Check, Loader2, ShieldAlert, Server, XCircle, Globe, Download, Copy, ExternalLink } from 'lucide-react';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { getAdapter } from '@/lib/gunnybot/providers';
 import { streamChat } from '@/lib/gunnybot/client';
@@ -32,6 +32,9 @@ import {
   HOST_SCRIPT_NAME,
   HOST_DEFAULT_ORIGIN,
   HOST_LAUNCH_COMMAND,
+  HOST_LAUNCHER_NAME,
+  HOST_SCRIPT_PUBLIC_URL,
+  hostDownloadHref,
   hostScriptHref,
 } from '@/lib/gunnybot/local-host';
 import { useToast } from '@/hooks/use-toast';
@@ -437,39 +440,64 @@ function LocalHostSetup({ onCopied }: { onCopied: () => void }) {
       <ol className="list-decimal pl-4 space-y-3 text-muted-foreground">
         <li className="space-y-1">
           <p>Download the helper and save it in your Downloads folder.</p>
-          <Button asChild variant="outline" size="sm">
-            <a href={hostScriptHref()} download={HOST_SCRIPT_NAME}>
-              <Download className="w-3 h-3 mr-1" /> Download {HOST_SCRIPT_NAME}
-            </a>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <a href={hostScriptHref()} download={HOST_SCRIPT_NAME}>
+                <Download className="w-3 h-3 mr-1" /> Download {HOST_SCRIPT_NAME}
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a href={HOST_SCRIPT_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="w-3 h-3 mr-1" /> Open {HOST_SCRIPT_NAME} in a new tab
+              </a>
+            </Button>
+          </div>
           <p className="text-[10px]">
-            If the browser warns that the file is not commonly downloaded, choose Keep.
+            If the browser warns that the file is not commonly downloaded, choose Keep. If the
+            download does not start, use Open in a new tab, press Ctrl+S, and save it as{' '}
+            <span className="font-mono">{HOST_SCRIPT_NAME}</span> in Downloads.
           </p>
         </li>
         <li className="space-y-1">
           <p>
-            Open PowerShell from the Start menu, paste this command, and press Enter. It finds
-            Python, Anaconda included, and starts the helper.
+            Download the starter, save it in the same Downloads folder, and double-click it. It
+            finds Python, Anaconda included, and starts the helper.
           </p>
-          <pre
-            aria-label="PowerShell command"
-            className="whitespace-pre-wrap break-all rounded bg-background border border-input p-2 font-mono text-[10px] text-foreground select-all"
-          >
-            {HOST_LAUNCH_COMMAND}
-          </pre>
-          <Button variant="outline" size="sm" onClick={copy}>
-            <Copy className="w-3 h-3 mr-1" /> Copy command
+          <Button asChild variant="outline" size="sm">
+            <a href={hostDownloadHref(HOST_LAUNCHER_NAME)} download={HOST_LAUNCHER_NAME}>
+              <Download className="w-3 h-3 mr-1" /> Download {HOST_LAUNCHER_NAME}
+            </a>
           </Button>
           <p className="text-[10px]">
-            Saved the file somewhere else? Change the path at the end of the command.
+            If Windows says it protected your PC, choose More info, then Run anyway.
           </p>
+          <details className="pt-1">
+            <summary className="cursor-pointer">Advanced: start it from PowerShell instead</summary>
+            <div className="space-y-1 pt-1">
+              <p>
+                Open PowerShell from the Start menu, paste this command, and press Enter.
+              </p>
+              <pre
+                aria-label="PowerShell command"
+                className="whitespace-pre-wrap break-all rounded bg-background border border-input p-2 font-mono text-[10px] text-foreground select-all"
+              >
+                {HOST_LAUNCH_COMMAND}
+              </pre>
+              <Button variant="outline" size="sm" onClick={copy}>
+                <Copy className="w-3 h-3 mr-1" /> Copy command
+              </Button>
+              <p className="text-[10px]">
+                Saved the file somewhere else? Change the path at the end of the command.
+              </p>
+            </div>
+          </details>
         </li>
         <li>
           A new SemperScribe tab opens at <span className="font-mono">{HOST_DEFAULT_ORIGIN}</span>.
           Use GunnyBot in that tab: it finds the helper by itself. Paste your key there, Save, then
           Test connection.
         </li>
-        <li>Keep the PowerShell window open while you use GunnyBot. Closing it stops the helper.</li>
+        <li>Keep the black helper window open while you use GunnyBot. Closing it stops the helper.</li>
       </ol>
       <p className="text-[10px] text-muted-foreground">
         The browser keeps saved documents separately for each address. To bring documents from this

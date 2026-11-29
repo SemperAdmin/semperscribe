@@ -21,9 +21,32 @@ export const HOST_DEFAULT_PORT = 8765;
 
 export const HOST_DEFAULT_ORIGIN = `http://127.0.0.1:${HOST_DEFAULT_PORT}`;
 
+/**
+ * The double-click starter for users who have not used PowerShell. It finds
+ * Python the same way as HOST_LAUNCH_COMMAND and starts the script from its
+ * own folder or Downloads. Checked out as CRLF (.gitattributes): cmd.exe
+ * misreads labels in an LF-only batch file.
+ */
+export const HOST_LAUNCHER_NAME = 'start_semperscribe_host.bat';
+
+/**
+ * The script on the cloud.gov deployment, as a full address. Opening this in
+ * a new tab and saving the page worked on an MCEN workstation where the
+ * in-page download did not, so Settings offers it as a second way.
+ */
+export const HOST_SCRIPT_PUBLIC_URL = `https://semperscribe.app.cloud.gov/downloads/${HOST_SCRIPT_NAME}`;
+
+/** Where the site serves a download, under the deployment's base path. */
+export function hostDownloadHref(
+  name: string,
+  basePath: string = process.env.NEXT_PUBLIC_BASE_PATH ?? '',
+): string {
+  return `${basePath}/downloads/${name}`;
+}
+
 /** Where the site serves the script, under the deployment's base path. */
 export function hostScriptHref(basePath: string = process.env.NEXT_PUBLIC_BASE_PATH ?? ''): string {
-  return `${basePath}/downloads/${HOST_SCRIPT_NAME}`;
+  return hostDownloadHref(HOST_SCRIPT_NAME, basePath);
 }
 
 /**
