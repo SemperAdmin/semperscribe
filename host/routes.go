@@ -13,13 +13,20 @@ package main
 // QUAN by default, Windows credentials, and a direct fallback for genai.mil.
 // The host re-implements that method. No SIX code is copied.
 //
-// PORTS ARE UNCONFIRMED. SIX's general client uses :8443 on the site
-// proxies. Its GenAI.mil key-setup path uses :8080 and measured 0.5 s
-// through the proxy against 21 s direct on MCEN. This host carries GenAI.mil
-// traffic, so :8080 is tried first and :8443 second. Dead routes are skipped
-// for deadFor, so the wrong guess costs one failed connection, not one per
-// request. The console prints the route that worked; the first run on MCEN
-// settles the order.
+// PORT ORDER, MEASURED on an MCEN workstation 2026-11-29 with curl.exe,
+// GET https://api.genai.mil/v1/models with no key (401 means the gateway
+// answered), one run each:
+//
+//	quanproxy:8080, no sign-in      401 in 0.66 s
+//	quanproxy:8080, Negotiate       401 in 0.70 s
+//	direct                          401 in 5.5 s
+//	quanproxy:8443, Negotiate       401 in 9.4 s
+//
+// So :8080 goes first on every site, and it needed no sign-in for this
+// host. The same workstation's PAC script (MCEN proxy.pac, modified
+// 2026-06-25) sends HTTPS to the :8443 chain, quan, pndl, fstr, then
+// DIRECT. That is the slow port, which is why auto does not simply follow
+// the PAC. SIX's GenAI.mil key setup also uses :8080.
 
 import (
 	"bytes"
@@ -42,7 +49,7 @@ var mcenSites = map[string]string{
 	"fstr": "fstrproxy.mcdsus.mcds.usmc.mil",
 }
 
-// Tried in this order on a site proxy. See PORTS ARE UNCONFIRMED above.
+// Tried in this order on a site proxy. See PORT ORDER above.
 var mcenPorts = []string{"8080", "8443"}
 
 const (
@@ -109,13 +116,29 @@ func siteRoutes(site string) []route {
 
 var directRoute = route{name: "direct"}
 
+// The MCEN PAC's own fallback order.
+var siteOrder = []string{"quan", "pndl", "fstr"}
+
+// siteOf names the MCEN site whose proxy host this is, or "".
+func siteOf(host string) string {
+	h := strings.ToLower(strings.TrimSuffix(host, "."))
+	for site, name := range mcenSites {
+		if h == name {
+			return site
+		}
+	}
+	return ""
+}
+
 // planRoutes lists the routes to try for one request, in order.
 //
-// auto: a proxy the Windows setting or PAC script names for this URL comes
-// first, because that is the organization stating its intent. Then QUAN,
-// then direct. QUAN goes before direct, unlike SIX's auto mode, because the
-// one MCEN measurement available puts the proxy at 0.5 s and direct at
-// 21 s. Off MCEN the QUAN names do not resolve, fail fast, and are skipped.
+// auto follows the site the Windows setting or PAC script names, on the
+// faster port. When the PAC names an MCEN site proxy, that site's :8080
+// and :8443 come first, then the PAC's own entry if it names another port,
+// then the other sites on :8080, as the PAC's fallback chain does. A PAC
+// naming a non-MCEN proxy keeps that proxy first, then QUAN. With no
+// system proxy, QUAN leads. Off MCEN the site names do not resolve, fail
+// fast, and are skipped for deadFor.
 //
 // Every mode ends in direct except none, which is only direct. SIX lets
 // genai.mil fall back to direct even with a proxy set, and so does this.
@@ -129,12 +152,30 @@ func planRoutes(m proxyMode, target *url.URL, system func(*http.Request) (*url.U
 	case "site":
 		out = append(out, siteRoutes(m.site)...)
 	default:
+		lead := "quan"
+		var pac *route
 		if system != nil {
-			if p, err := system(&http.Request{URL: target}); err == nil && p != nil {
-				out = append(out, route{name: "system proxy " + p.Host, proxy: &url.URL{Scheme: "http", Host: p.Host}})
+			if p, err := system(&http.Request{URL: target}); err == nil && p != nil && p.Host != "" {
+				pac = &route{name: "system proxy " + p.Host, proxy: &url.URL{Scheme: "http", Host: p.Host}}
 			}
 		}
-		out = append(out, siteRoutes("quan")...)
+		if pac != nil {
+			if site := siteOf(pac.proxy.Hostname()); site != "" {
+				lead = site
+				out = append(out, siteRoutes(site)...)
+				out = append(out, *pac)
+			} else {
+				out = append(out, *pac)
+				out = append(out, siteRoutes("quan")...)
+			}
+		} else {
+			out = append(out, siteRoutes("quan")...)
+		}
+		for _, s := range siteOrder {
+			if s != lead {
+				out = append(out, siteRoutes(s)[0])
+			}
+		}
 	}
 	out = append(out, directRoute)
 	// A PAC script naming QUAN itself would list it twice.
