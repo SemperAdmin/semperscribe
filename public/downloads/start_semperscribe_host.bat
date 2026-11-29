@@ -49,7 +49,7 @@ goto end
 echo Starting SemperScribe local host with "%PY%"
 echo A SemperScribe tab opens in your browser. Keep this window open while you use GunnyBot.
 echo.
-"%PY%" "%SCRIPT%"
+"%PY%" -I "%SCRIPT%"
 
 :end
 echo.

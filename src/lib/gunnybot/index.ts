@@ -26,6 +26,8 @@ export type { RedactionVerdict } from './redaction';
 export { registerEgressAckHandler, hasEgressAckHandler, requestEgressAck } from './egress-gate';
 export type { EgressAckHandler } from './egress-gate';
 export { getSystemPrompt } from './prompts';
+export { toPlainText } from './plain-text';
+export { dataNotice } from './data-notice';
 export { buildContext } from './context-builder';
 export type { GunnyContextInput, GunnyContext } from './context-builder';
 export { streamChat } from './client';

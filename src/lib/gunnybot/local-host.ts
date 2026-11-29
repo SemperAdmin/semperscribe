@@ -68,5 +68,5 @@ export const HOST_LAUNCH_COMMAND =
   "Where-Object PSChildName -eq InstallPath | " +
   "ForEach-Object { $_.GetValue('ExecutablePath'); $d = $_.GetValue(''); if ($d) { Join-Path $d 'python.exe' } }) | " +
   "Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1; " +
-  "if ($py) { & $py \"$HOME\\Downloads\\" + HOST_SCRIPT_NAME + "\" } " +
+  "if ($py) { & $py -I \"$HOME\\Downloads\\" + HOST_SCRIPT_NAME + "\" } " +
   "else { 'Python was not found. Install Python 3.9 or later, or Anaconda, from Software Center.' }";

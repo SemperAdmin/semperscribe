@@ -11,9 +11,9 @@ It does the same job as the Go build in `host/`: it serves SemperScribe on `http
    and save the page as `semperscribe_host.py`.
 2. In PowerShell, in the folder where you saved it, run:
    ```powershell
-   py semperscribe_host.py
+   py -I semperscribe_host.py
    ```
-   If `py` is not found, use `python` instead.
+   If `py` is not found, use `python -I` instead. The `-I` (isolated mode) stops Python loading a look-alike `json.py` or `__future__.py` from the folder the script sits in.
 3. A browser tab opens on `http://127.0.0.1:<port>`. In that tab, open Settings, then the Assistant tab. The proxy line should read **Proxy detected automatically**.
 4. Paste your STARK key, choose Save, then Test connection.
 5. Leave the PowerShell window open. Closing it, or pressing Ctrl+C, stops GunnyBot.
@@ -54,7 +54,7 @@ This edition does not sign in to a proxy. A proxy that asks for a sign-in (HTTP 
 ## Tests
 
 ```bash
-python -m unittest -v test_semperscribe_host
+python -I -m unittest discover -s host-python -p "test_*.py"
 ```
 
 The tests that use encrypted connections need the `openssl` command, to make a throwaway certificate. Where `openssl` is missing, those tests are skipped. CI runs the suite on Linux and Windows (`.github/workflows/python-host.yml`).

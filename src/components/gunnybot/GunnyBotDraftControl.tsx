@@ -7,6 +7,8 @@ import { Bot, Check, X, Square, Sparkles } from 'lucide-react';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { streamChat } from '@/lib/gunnybot/client';
 import { getSystemPrompt } from '@/lib/gunnybot/prompts';
+import { toPlainText } from '@/lib/gunnybot/plain-text';
+import { dataNotice } from '@/lib/gunnybot/data-notice';
 import { buildContext } from '@/lib/gunnybot/context-builder';
 import { getKey } from '@/lib/gunnybot/keyring';
 import { clearedForEgress } from '@/lib/gunnybot/redaction';
@@ -86,7 +88,7 @@ export function GunnyBotDraftControl({ documentType, onInsert }: GunnyBotDraftCo
 
   const accept = () => {
     if (proposal && proposal.trim().length > 0) {
-      onInsert(proposal.trim());
+      onInsert(toPlainText(proposal));
       toast({ title: 'Paragraph added' });
     }
     setProposal(null);
@@ -120,7 +122,7 @@ export function GunnyBotDraftControl({ documentType, onInsert }: GunnyBotDraftCo
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Describe the paragraph you need. Accept adds it as a new main paragraph. Advisory, verify against policy.
+        Describe the paragraph you need. Accept adds it as a new main paragraph. Advisory, verify against policy. {dataNotice(provider)}
       </p>
       <Textarea
         value={prompt}
@@ -131,7 +133,7 @@ export function GunnyBotDraftControl({ documentType, onInsert }: GunnyBotDraftCo
       />
       {proposal !== null && (
         <div className="text-sm font-serif whitespace-pre-wrap rounded bg-background border border-border p-2">
-          {proposal.length > 0 ? proposal : <span className="text-muted-foreground">...</span>}
+          {proposal.length > 0 ? toPlainText(proposal) : <span className="text-muted-foreground">...</span>}
         </div>
       )}
       <div className="flex gap-2">

@@ -19,6 +19,8 @@ import { getSystemPrompt } from '@/lib/gunnybot/prompts';
 import { getKey } from '@/lib/gunnybot/keyring';
 import { clearedForEgress } from '@/lib/gunnybot/redaction';
 import { getAdapter } from '@/lib/gunnybot/providers';
+import { toPlainText } from '@/lib/gunnybot/plain-text';
+import { dataNotice } from '@/lib/gunnybot/data-notice';
 import { getProxyUrl, classifyProxyUrl } from '@/lib/gunnybot/proxy-config';
 import { panelScopeNote } from '@/lib/gunnybot/document-scope';
 import type { GunnyMessage, GunnyProviderId } from '@/lib/gunnybot/types';
@@ -141,7 +143,7 @@ export function GunnyBotPanel({ documentType }: GunnyBotPanelProps = {}) {
             </Badge>
           </SheetTitle>
           <SheetDescription className="text-xs">
-            Format and policy questions. Your message goes to your configured provider. Do not enter CUI, PII, or classified text. Answers are advisory - verify against the source.
+            Format and policy questions. Your message goes to your configured provider. {dataNotice(provider)} Answers are advisory - verify against the source.
           </SheetDescription>
           <p className="text-xs text-muted-foreground" data-testid="gunnybot-scope">
             {panelScopeNote(documentType)}
@@ -171,7 +173,7 @@ export function GunnyBotPanel({ documentType }: GunnyBotPanelProps = {}) {
                     {m.role === 'user' ? 'You' : 'GunnyBot'}
                   </div>
                   {m.content.length > 0
-                    ? m.content
+                    ? (m.role === 'user' ? m.content : toPlainText(m.content))
                     : streaming
                       ? <Loader2 className="w-3 h-3 animate-spin" />
                       : ''}

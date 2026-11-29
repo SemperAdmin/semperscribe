@@ -88,6 +88,19 @@ var forwardedResponseHeaders = []string{
 // listener has a port. Every /api request must come from it.
 var sessionOrigin string
 
+// hostGuard is the DNS rebinding guard. A page on another site whose name is
+// rebound to 127.0.0.1 reaches this port with its own name in Host. Only the
+// address this host opened in the browser is served.
+func hostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != strings.TrimPrefix(sessionOrigin, "http://") {
+			http.Error(w, "Open this page at "+sessionOrigin+".", http.StatusMisdirectedRequest)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	port := flag.Int("port", 0, "loopback port, 0 picks a free one")
 	noOpen := flag.Bool("no-open", false, "do not launch a browser")
@@ -120,7 +133,7 @@ func main() {
 	mux.Handle("/", noStore(http.FileServer(http.FS(sub))))
 
 	srv := &http.Server{
-		Handler:           mux,
+		Handler:           hostGuard(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

@@ -52,7 +52,15 @@ SECURITY MODEL
       next one.
 """
 
-from __future__ import annotations
+import sys
+
+# Run as a script, Python puts this file's folder (often Downloads) first
+# on sys.path, so a planted json.py or ssl.py there would load in place of
+# the standard library. Drop that entry before any other import (there
+# is deliberately no __future__ import, which would load first). The
+# starters also pass -I (isolated mode), which already leaves it out.
+if __name__ == "__main__" and not sys.flags.isolated and sys.path:
+    del sys.path[0]
 
 import argparse
 import http.client
@@ -61,7 +69,6 @@ import json
 import os
 import socket
 import ssl
-import sys
 import threading
 import time
 import urllib.parse
@@ -400,7 +407,27 @@ def explain_failure(err: BaseException) -> str:
         return prefix + "The name did not resolve. Confirm you are on the government network."
     if isinstance(cause, (socket.timeout, TimeoutError)):
         return prefix + "No answer within the timeout. Confirm you are on the government network."
+    if (isinstance(cause, (ssl.SSLEOFError, ssl.SSLZeroReturnError, ConnectionResetError, ConnectionAbortedError))
+            or "EOF occurred in violation of protocol" in text or "UNEXPECTED_EOF" in text):
+        return prefix + (
+            "The secure connection to GenAI.mil was closed before it finished. GenAI.mil only "
+            "answers on the government network, so this usually means this computer is off it, or a "
+            "proxy or firewall cut the connection. Connect to the government network (or VPN) and try again."
+        )
     return prefix + "Could not connect: " + text
+
+
+def mirror_cacheable(path: str, ctype: str) -> bool:
+    """Keep only files whose name changes when their content does: hashed
+    build output (/assets/, /_next/static/) and ?v= versioned files. Pages,
+    the service worker and other fixed names are fetched each time, so a
+    helper left running across a deploy never serves a stale page."""
+    if ctype.lower().startswith("text/html"):
+        return False
+    parts = urllib.parse.urlsplit(path)
+    if "/assets/" in parts.path or parts.path.startswith("/_next/static/"):
+        return True
+    return any(q.startswith("v=") for q in parts.query.split("&"))
 
 
 # --------------------------------------------------------------------------
@@ -481,11 +508,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        # The page frames its own blob: PDF previews, so SAMEORIGIN, as nginx sends.
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
         super().end_headers()
 
     # ---- routing
 
+    def _host_ok(self) -> bool:
+        # DNS rebinding guard. A page on another site whose name is rebound to
+        # 127.0.0.1 reaches this port with its own name in Host. Only the
+        # address this host opened in the browser is served.
+        if self.headers.get("Host") == self.server.origin[len("http://"):]:
+            return True
+        self._write_err(421, "Open this page at %s." % self.server.origin)
+        return False
+
     def do_GET(self):
+        if not self._host_ok():
+            return
         if self._is_api():
             return self._api()
         if self.server.webroot:
@@ -493,6 +533,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._mirror(head=False)
 
     def do_HEAD(self):
+        if not self._host_ok():
+            return
         if self._is_api():
             return self._write_err(405, "Use GET or POST on API paths.")
         if self.server.webroot:
@@ -500,6 +542,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._mirror(head=True)
 
     def do_POST(self):
+        if not self._host_ok():
+            return
         if self._is_api():
             return self._api()
         return self._write_err(405, "Only the API paths accept POST.")
@@ -635,7 +679,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if loc.hostname in (None, srv.site_host):
                 # Keep the redirect on this origin.
                 out.append(("Location", urllib.parse.urlunsplit(("", "", loc.path or "/", loc.query, ""))))
-        if status == 200:
+        if status == 200 and mirror_cacheable(self.path, ctype):
             with srv.cache_lock:
                 if srv.mirror_cache_bytes + len(data) <= MAX_MIRROR_CACHE:
                     srv.mirror_cache[key] = (ctype, data)
