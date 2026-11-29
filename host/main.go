@@ -334,8 +334,9 @@ func cleanText(s string, max int) string {
 		}
 		return r
 	}, strings.TrimSpace(s))
-	if len(s) > max {
-		s = s[:max] + "..."
+	// Cut on characters, not bytes, so a multibyte character is never split.
+	if r := []rune(s); len(r) > max {
+		s = string(r[:max]) + "..."
 	}
 	return s
 }

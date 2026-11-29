@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // The allowlist forwards STARK's operational headers and nothing else. A
@@ -86,5 +87,12 @@ func TestExplain401WithoutBody(t *testing.T) {
 	got = explain401([]byte(`{"error":{"message":"bad\nkey\u0007"}}`))
 	if strings.ContainsAny(got, "\n\a") {
 		t.Errorf("control characters kept: %q", got)
+	}
+}
+
+func TestCleanTextCutsOnCharacters(t *testing.T) {
+	got := cleanText(strings.Repeat("—", 10), 3)
+	if got != "———..." || !utf8.ValidString(got) {
+		t.Errorf("got %q", got)
 	}
 }
