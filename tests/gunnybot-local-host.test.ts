@@ -73,6 +73,10 @@ describe('GunnyBot local host download', () => {
     expect(bat).toContain(`%~dp0${HOST_SCRIPT_NAME}`);
     expect(bat).toContain(`%USERPROFILE%\\Downloads\\${HOST_SCRIPT_NAME}`);
     expect(bat).toMatch(/findstr \/v \/i "WindowsApps"/);
+    // PATH only: where.exe searches the current folder first, and a
+    // double-clicked file runs from Downloads.
+    expect(bat).toContain('where $PATH:python.exe $PATH:py.exe');
+    expect(bat).not.toMatch(/where python\.exe/);
     expect(bat).toContain('ExecutablePath');
     expect(bat).toMatch(/^pause\r?$/m);
   });

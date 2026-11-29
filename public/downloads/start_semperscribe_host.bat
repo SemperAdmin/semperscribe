@@ -23,7 +23,10 @@ goto end
 
 :findpython
 set "PY="
-for /f "delims=" %%P in ('where python.exe py.exe 2^>nul ^| findstr /v /i "WindowsApps"') do (
+rem $PATH: keeps where.exe out of the current folder. A double-clicked file
+rem runs from its own folder, usually Downloads, where a planted python.exe
+rem would otherwise be found first.
+for /f "delims=" %%P in ('where $PATH:python.exe $PATH:py.exe 2^>nul ^| findstr /v /i "WindowsApps"') do (
   if not defined PY set "PY=%%P"
 )
 if defined PY goto run
