@@ -16,6 +16,9 @@ import {
   HOST_DEFAULT_PORT,
   HOST_DEFAULT_ORIGIN,
   HOST_LAUNCH_COMMAND,
+  HOST_LAUNCHER_NAME,
+  HOST_SCRIPT_PUBLIC_URL,
+  hostDownloadHref,
   hostScriptHref,
 } from '@/lib/gunnybot/local-host';
 
@@ -52,5 +55,25 @@ describe('GunnyBot local host download', () => {
     const depth = (s: string, o: string, c: string) => s.split(o).length - s.split(c).length;
     expect(depth(HOST_LAUNCH_COMMAND, '(', ')')).toBe(0);
     expect(depth(HOST_LAUNCH_COMMAND, '{', '}')).toBe(0);
+  });
+
+  it('opens the cloud.gov copy of the script by its full address', () => {
+    expect(HOST_SCRIPT_PUBLIC_URL).toBe('https://semperscribe.app.cloud.gov/downloads/semperscribe_host.py');
+  });
+
+  it('serves a CRLF batch starter that runs the script', () => {
+    const bat = readFileSync(path.join(root, 'public', 'downloads', HOST_LAUNCHER_NAME)).toString('latin1');
+    expect(hostDownloadHref(HOST_LAUNCHER_NAME, '/semperscribe')).toBe(
+      '/semperscribe/downloads/start_semperscribe_host.bat',
+    );
+    // cmd.exe misreads labels and goto in an LF-only batch file.
+    expect(bat.replace(/\r\n/g, '')).not.toMatch(/\n/);
+    // Plain ASCII, so no code page turns a character into a command.
+    expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(bat)).toBe(true);
+    expect(bat).toContain(`%~dp0${HOST_SCRIPT_NAME}`);
+    expect(bat).toContain(`%USERPROFILE%\\Downloads\\${HOST_SCRIPT_NAME}`);
+    expect(bat).toMatch(/findstr \/v \/i "WindowsApps"/);
+    expect(bat).toContain('ExecutablePath');
+    expect(bat).toMatch(/^pause\r?$/m);
   });
 });
