@@ -51,9 +51,15 @@ func (e *proxyAuthError) Error() string {
 // Sign-in exchanges are short: Kerberos takes one token, NTLM two.
 const maxAuthLegs = 4
 
+// The most of a 407 body read before the connection is given up on.
+const maxDrain = 64 << 10
+
 func dialViaProxy(ctx context.Context, proxy *url.URL, target string, newAuth authFactory) (net.Conn, error) {
 	var d net.Dialer
 	var conn net.Conn
+	// One reader per connection, kept across sign-in legs. A reader made
+	// fresh on each leg would drop anything the previous one had buffered.
+	var br *bufio.Reader
 	var auth proxyAuthenticator
 	var scheme string
 	var token []byte
@@ -70,6 +76,7 @@ func dialViaProxy(ctx context.Context, proxy *url.URL, target string, newAuth au
 				return nil, err
 			}
 			conn = c
+			br = bufio.NewReader(conn)
 		}
 		if dl, ok := ctx.Deadline(); ok {
 			_ = conn.SetDeadline(dl)
@@ -88,7 +95,6 @@ func dialViaProxy(ctx context.Context, proxy *url.URL, target string, newAuth au
 			conn.Close()
 			return nil, err
 		}
-		br := bufio.NewReader(conn)
 		res, err := http.ReadResponse(br, req)
 		if err != nil {
 			conn.Close()
@@ -103,9 +109,11 @@ func dialViaProxy(ctx context.Context, proxy *url.URL, target string, newAuth au
 			return conn, nil
 		}
 
-		// Drain so the connection is reusable for the next leg.
-		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
+		// Drain so the connection is reusable for the next leg. A body past
+		// the limit is not read to the end, so that connection is not reused.
+		n, _ := io.Copy(io.Discard, io.LimitReader(res.Body, maxDrain+1))
 		res.Body.Close()
+		drained := n <= maxDrain
 
 		if res.StatusCode != http.StatusProxyAuthRequired {
 			conn.Close()
@@ -147,11 +155,12 @@ func dialViaProxy(ctx context.Context, proxy *url.URL, target string, newAuth au
 			}
 		}
 
-		if res.Close {
-			// The proxy closed the connection. Kerberos survives a new one.
+		if res.Close || !drained {
+			// A fresh connection for the next leg. Kerberos survives that.
 			// NTLM does not, and fails on the next leg with a clear error.
 			conn.Close()
 			conn = nil
+			br = nil
 		}
 	}
 	if conn != nil {

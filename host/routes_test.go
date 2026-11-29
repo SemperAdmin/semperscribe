@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,8 +28,10 @@ type fakeProxy struct {
 	accepts  atomic.Int32
 	mu       sync.Mutex
 	authSeen []string
-	refuse   atomic.Bool // close every connection without answering
-	forbid   atomic.Bool // answer CONNECT with 403
+	refuse   atomic.Bool  // close every connection without answering
+	forbid   atomic.Bool  // answer CONNECT with 403
+	body407  int          // bytes of body on each 407
+	step     atomic.Int32 // sign-in step, counted across connections
 }
 
 func newFakeProxy(t *testing.T, legs ...string) *fakeProxy {
@@ -62,7 +65,7 @@ func (p *fakeProxy) handle(c net.Conn) {
 		return
 	}
 	br := bufio.NewReader(c)
-	for leg := 0; ; leg++ {
+	for {
 		req, err := http.ReadRequest(br)
 		if err != nil {
 			c.Close()
@@ -71,8 +74,9 @@ func (p *fakeProxy) handle(c net.Conn) {
 		p.mu.Lock()
 		p.authSeen = append(p.authSeen, req.Header.Get("Proxy-Authorization"))
 		p.mu.Unlock()
-		if leg < len(p.legs) && p.legs[leg] != "" {
-			io.WriteString(c, "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: "+p.legs[leg]+"\r\nContent-Length: 0\r\n\r\n")
+		if leg := int(p.step.Add(1)) - 1; leg < len(p.legs) && p.legs[leg] != "" {
+			io.WriteString(c, "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: "+p.legs[leg]+
+				"\r\nContent-Length: "+strconv.Itoa(p.body407)+"\r\n\r\n"+strings.Repeat("x", p.body407))
 			continue
 		}
 		if p.forbid.Load() {
@@ -193,6 +197,48 @@ func TestDialViaProxyThreeLegSignIn(t *testing.T) {
 	}
 	if n := p.accepts.Load(); n != 1 {
 		t.Errorf("sign-in used %d connections, NTLM needs exactly 1", n)
+	}
+}
+
+// A 407 page with a body is read through on the same connection, and the
+// next leg parses cleanly. Kerberos (Negotiate) shape, two legs.
+func TestDialViaProxySignInWith407Body(t *testing.T) {
+	p := newFakeProxy(t, "Negotiate")
+	p.body407 = 3000
+	closed := false
+	factory := func(string, string) (proxyAuthenticator, error) {
+		return &scriptAuth{first: "tok1", closed: &closed}, nil
+	}
+	c, err := dialViaProxy(ctx5(t), p.url(), echoServer(t), factory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := roundTrip(t, c); got != "echo:hi\n" {
+		t.Fatalf("tunnel carried %q", got)
+	}
+	if n := p.accepts.Load(); n != 1 {
+		t.Errorf("used %d connections, want 1", n)
+	}
+}
+
+// A 407 body past the drain limit is not left half-read on a reused
+// connection: the next leg opens a new one.
+func TestDialViaProxyOversized407Redials(t *testing.T) {
+	p := newFakeProxy(t, "Negotiate")
+	p.body407 = maxDrain + 5000
+	closed := false
+	factory := func(string, string) (proxyAuthenticator, error) {
+		return &scriptAuth{first: "tok1", closed: &closed}, nil
+	}
+	c, err := dialViaProxy(ctx5(t), p.url(), echoServer(t), factory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := roundTrip(t, c); got != "echo:hi\n" {
+		t.Fatalf("tunnel carried %q", got)
+	}
+	if n := p.accepts.Load(); n != 2 {
+		t.Errorf("used %d connections, want 2", n)
 	}
 }
 

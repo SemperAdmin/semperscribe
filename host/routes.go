@@ -139,7 +139,7 @@ func planRoutes(m proxyMode, target *url.URL, system func(*http.Request) (*url.U
 	out = append(out, directRoute)
 	// A PAC script naming QUAN itself would list it twice.
 	seen := map[string]bool{}
-	uniq := out[:0]
+	uniq := make([]route, 0, len(out))
 	for _, r := range out {
 		key := "direct"
 		if r.proxy != nil {
