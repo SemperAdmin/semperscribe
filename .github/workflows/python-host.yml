@@ -25,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # ubuntu-24.04, not -latest: the -latest image (26.04) carries no
+        # Python older than 3.10, and 3.9 is the floor this host supports.
+        os: [ubuntu-24.04, windows-latest]
         python: ['3.9', '3.13']
     defaults:
       run:
