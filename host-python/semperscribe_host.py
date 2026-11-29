@@ -67,7 +67,7 @@ import time
 import urllib.parse
 import webbrowser
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 API_HOST = "api.genai.mil"
 SITE_URL = "https://semperscribe.app.cloud.gov"
@@ -117,6 +117,11 @@ MCEN_SITES = {
 }
 SITE_ORDER = ("quan", "pndl", "fstr")
 SITE_PORTS = (8080, 8443)
+
+# A fixed default address. The browser keeps saved documents per address,
+# so a random port on every run would show an empty library each time.
+# src/lib/gunnybot/local-host.ts names the same port to the user.
+DEFAULT_PORT = 8765
 
 DEAD_FOR = 300.0  # seconds a route that failed to open is skipped
 CONNECT_TIMEOUT = 15.0  # opening one route, proxy CONNECT and TLS included
@@ -323,6 +328,54 @@ class Outbound:
         return res.status, res.reason, res.getheaders(), data
 
 
+def _clean_text(text, limit=300) -> str:
+    text = "".join(ch for ch in str(text).strip() if ch >= " " and ch != "\x7f")
+    return text[:limit] + "..." if len(text) > limit else text
+
+
+def _trusted_unlock_url(raw) -> str:
+    if not isinstance(raw, str):
+        return ""
+    u = urllib.parse.urlsplit(raw.strip())
+    if (u.scheme != "https" or u.netloc != "genai.mil" or not u.path.startswith("/stark/")
+            or u.fragment):
+        return ""
+    return urllib.parse.urlunsplit(u)
+
+
+def explain_401(body: bytes) -> str:
+    """Turn the gateway's 401 body into a message naming the fix.
+
+    STARK keys LOCK and need a CAC unlock, as well as expiring. Measured on
+    an MCEN workstation 2026-11-29, a locked key returned:
+
+        {"error":{"type":"unauthorized","message":"API key locked - visit the
+         unlock URL to re-enable your key","param":null,"code":null,
+         "unlock_url":"https://genai.mil/stark/user-ui/unlock/<uuid>"}}
+
+    The unlock link is passed on only when it points at
+    https://genai.mil/stark/, so a tampered body cannot put another link in
+    front of the user.
+    """
+    err = {}
+    try:
+        parsed = json.loads(body.decode("utf-8", "replace"))
+        if isinstance(parsed, dict) and isinstance(parsed.get("error"), dict):
+            err = parsed["error"]
+    except ValueError:
+        pass
+    msg = _clean_text(err.get("message") or "")
+    unlock = _trusted_unlock_url(err.get("unlock_url"))
+    if unlock:
+        reason = "GenAI.mil locked this key" + (" (%s)" % msg if msg else "")
+        return reason + ". Open this link, sign in with your CAC to unlock the key, then retry: " + unlock
+    if msg:
+        return ("GenAI.mil refused the key with 401: %s. Check, unlock or reissue the key at "
+                "https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry." % msg)
+    return ("GenAI.mil refused the key with 401. STARK keys expire and can be locked. Check, unlock or "
+            "reissue the key at https://genai.mil/stark/user-ui, then save it again in GunnyBot settings and retry.")
+
+
 def explain_failure(err: BaseException) -> str:
     """Turn a transport failure into something a Marine can act on."""
     prefix = ""
@@ -356,6 +409,16 @@ def explain_failure(err: BaseException) -> str:
 
 class HostServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    # On Windows SO_REUSEADDR lets a second program bind a port that is
+    # already listening, and requests then go to either one. Claim the port
+    # exclusively there instead. Elsewhere it only allows reuse of a port
+    # left in TIME_WAIT, which is harmless.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def __init__(self, port, outbound, webroot=None, site_url=SITE_URL, api_host=API_HOST, api_port=443):
         self.outbound = outbound
@@ -527,10 +590,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return msg + (" Request ID %s, quote it on a STARK support ticket." % request_id if request_id else "")
 
         if status == 401:
-            return self._write_err(401, with_id(
-                "GenAI.mil refused the key with 401. STARK keys expire. Check the key, or reissue it, at "
-                "https://genai.mil/stark/user-ui/docs, then save it again in GunnyBot settings and retry."
-            ), forwarded)
+            return self._write_err(401, with_id(explain_401(data)), forwarded)
         # The fence: off the government network the gateway answers 503 with
         # an HTML block page. Name the cause instead of passing HTML along.
         if status == 503 and "text/html" in lower.get("content-type", ""):
@@ -587,6 +647,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 # Entry point
 
 
+def bind_server(port, explicit, outbound, **kwargs):
+    """Listen on port. An explicit --port that is taken is an error; the
+    default port falls back to a free one. Returns (server, fell_back)."""
+    try:
+        return HostServer(port, outbound, **kwargs), False
+    except OSError:
+        if explicit or port == 0:
+            raise
+        return HostServer(0, outbound, **kwargs), True
+
+
 def default_webroot() -> "str | None":
     here = os.path.dirname(os.path.abspath(__file__))
     for name in ("out", "webroot"):
@@ -598,7 +669,8 @@ def default_webroot() -> "str | None":
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="SemperScribe local host (Python, standard library only).")
-    ap.add_argument("--port", type=int, default=0, help="loopback port, 0 picks a free one")
+    ap.add_argument("--port", type=int, default=None,
+                    help="loopback port (default %d, 0 picks a free one)" % DEFAULT_PORT)
     ap.add_argument("--no-open", action="store_true", help="do not open a browser")
     ap.add_argument("--proxy", default=os.environ.get("SEMPERSCRIBE_PROXY", "auto"),
                     help="auto (default), quan, pndl, fstr, none, or http://host:port. Also SEMPERSCRIBE_PROXY.")
@@ -621,7 +693,18 @@ def main(argv=None) -> int:
         print("No index.html in %s." % webroot)
         return 2
 
-    srv = HostServer(args.port, Outbound(mode), webroot=webroot, site_url=args.site)
+    explicit = args.port is not None
+    port = args.port if explicit else DEFAULT_PORT
+    try:
+        srv, fell_back = bind_server(port, explicit, Outbound(mode), webroot=webroot, site_url=args.site)
+    except OSError as e:
+        print("Cannot listen on 127.0.0.1:%d: %s" % (port, e))
+        return 2
+    if fell_back:
+        print("Port %d is already in use. If SemperScribe is already running, close this window and "
+              "use that tab instead." % port)
+        print("Using a free port for now. Documents saved at http://127.0.0.1:%d will not show in "
+              "this tab." % port)
     print("SemperScribe local host %s (Python %s)" % (VERSION, sys.version.split()[0]))
     print("SemperScribe is running at " + srv.origin)
     print("GunnyBot detects its proxy automatically when opened from this address.")
