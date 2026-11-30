@@ -49,6 +49,19 @@ describe('unit letterhead overrides', () => {
     expect(r.line3).toBe('CAMP LEJEUNE NC 28542-0139');
   });
 
+  it('2/2 (RUC 12120, MCC V22) prints "2D BATTALION, 2D MARINES" over 2D MARINE DIVISION FMF', () => {
+    const lines = ['2D BATTALION, 2D MARINES', '2D MARINE DIVISION FMF'];
+    const unit = UNITS.find(u => u.ruc === '12120');
+    expect(unit?.mcc).toBe('V22');
+    expect(unit?.unitName).toBe('2/2 2D MARDIV');
+    expect(unit?.letterhead).toEqual(lines);
+    const r = resolveUnit('12120', 'V22');
+    expect(r.headingLines).toEqual(lines);
+    expect(r.line1).toBe('2D BATTALION, 2D MARINES');
+    expect(r.line2).toBe('PSC BOX 20095');
+    expect(r.line3).toBe('CAMP LEJEUNE NC 28542-0095');
+  });
+
   it('a shared RUC resolves to the MCC the user picked, and falls back to RUC only without one', () => {
     expect(findUnit('06015', 'G91')?.unitName).toBe('MATSG-23 TRNG COM NAS PENSACOLA FL');
     expect(findUnit('06015', 'G77')?.unitName).toBe('CNATT NAS PENSACOLA FL');
