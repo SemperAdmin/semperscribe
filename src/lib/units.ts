@@ -140,7 +140,7 @@ export const UNITS: Unit[] = [
     {"ruc": "13210", "mcc": "V21", "uic": "M13210", "unitName": "2/1 1ST MARDIV", "streetAddress": "BOX 555442", "cityState": "CAMP PENDLETON CA", "zip": "92055-5442"},
     {"ruc": "12320", "mcc": "1NB", "uic": "M12320", "unitName": "2/10 2D MARDIV", "streetAddress": "PSC BOX 20107", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0107"},
     {"ruc": "11320", "mcc": "1NF", "uic": "M11320", "unitName": "2/11 1ST MARDIV", "streetAddress": "BOX 555524", "cityState": "CAMP PENDLETON CA", "zip": "92055-5524"},
-    {"ruc": "12120", "mcc": "V22", "uic": "M12120", "unitName": "2/2 2D MARDIV", "letterhead": ["2D BATTALION, 2D MARINES", "2D MARINE DIVISION"], "streetAddress": "PSC BOX 20095", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0095"},
+    {"ruc": "12120", "mcc": "V22", "uic": "M12120", "unitName": "2/2 2D MARDIV", "letterhead": ["2D BATTALION, 2D MARINES", "2D MARINE DIVISION FMF"], "streetAddress": "PSC BOX 20095", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0095"},
     {"ruc": "14120", "mcc": "SJD", "uic": "M14120", "unitName": "2/23 4TH MARDIV (R/U)", "streetAddress": "2699 PALOMA ST", "cityState": "PASADENA CA", "zip": "91107-2629"},
     {"ruc": "13220", "mcc": "V24", "uic": "M13220", "unitName": "2/4 1ST MARDIV", "streetAddress": "BOX 555493", "cityState": "CAMP PENDLETON CA", "zip": "92055-5493"},
     {"ruc": "11170", "mcc": "V25", "uic": "M11170", "unitName": "2/5 1ST MARDIV", "streetAddress": "BOX 555473", "cityState": "CAMP PENDLETON CA", "zip": "92055-5473"},
