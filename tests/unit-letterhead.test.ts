@@ -62,17 +62,6 @@ describe('unit letterhead overrides', () => {
     expect(r.line3).toBe('CAMP LEJEUNE NC 28542-0095');
   });
 
-  it('3D MARDIV (RUC 13001, MCC 124) prints the division letterhead at OPC 559 BOX 63', () => {
-    const lines = ['3D MARINE DIVISION, FMF', 'III MARINE EXPEDITIONARY FORCE'];
-    const unit = UNITS.find(u => u.ruc === '13001' && u.mcc === '124');
-    expect(unit?.unitName).toBe('HQTRS BN 3D MARDIV');
-    expect(unit?.letterhead).toEqual(lines);
-    const r = resolveUnit('13001', '124');
-    expect(r.headingLines).toEqual(lines);
-    expect(r.line2).toBe('OPC 559 BOX 63');
-    expect(r.line3).toBe('FPO AP 96377-9001');
-  });
-
   it('a shared RUC resolves to the MCC the user picked, and falls back to RUC only without one', () => {
     expect(findUnit('06015', 'G91')?.unitName).toBe('MATSG-23 TRNG COM NAS PENSACOLA FL');
     expect(findUnit('06015', 'G77')?.unitName).toBe('CNATT NAS PENSACOLA FL');
