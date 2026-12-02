@@ -76,7 +76,6 @@ Subj: AMBIGUOUS
 
 describe('detectDocumentType — recognized but unsupported types', () => {
   const cases: [string, string, string][] = [
-    ['endorsement', 'FIRST ENDORSEMENT on CO 3d MarDiv ltr 5216 of 16 Feb 26', 'endorsement'],
     ['Marine Corps Order', 'MARINE CORPS ORDER 5215.1K', 'Marine Corps Order'],
     ['MCO short form', 'MCO 5215.1K', 'Marine Corps Order'],
     ['bulletin', 'MCBUL 5210', 'Bulletin'],
@@ -99,7 +98,7 @@ Subj: TEST
     expect(result.warnings.join(' ')).toContain('Basic Letter');
   });
 
-  it('recognizes the endorsement heading before falling back to From/To/Subj anchors', () => {
+  it('types an endorsement by its identification line, ahead of the From/To/Subj anchors', () => {
     const result = detect(`
 FIRST ENDORSEMENT on CO ltr of 16 Feb 26
 From: CO
@@ -107,8 +106,22 @@ To: CG
 Subj: FORWARDING
 1. Forwarded.
 `);
+    expect(result.documentType).toBe('endorsement');
+    expect(result.confidence).toBe('high');
+    expect(result.warnings).toEqual([]);
+  });
+
+  it.each(['SECOND ENDORSEMENT on CO 3d MarDiv ltr 5216 of 16 Feb 26', 'Tenth Endorsement on CG ltr of 1 Mar 26', 'FIRST ENDORSEMENT'])(
+    'types "%s" as an endorsement',
+    (heading) => {
+      const result = detect(`UNITED STATES MARINE CORPS\n${heading}\nFrom: CO\nTo: CG\nSubj: X\n1. Forwarded.`);
+      expect(result.documentType).toBe('endorsement');
+    },
+  );
+
+  it('does not type a body sentence that mentions an endorsement', () => {
+    const result = detect(`From: CO\nTo: CG\nSubj: X\n1. The first endorsement on this request is attached.`);
     expect(result.documentType).toBe('basic');
-    expect(result.warnings.length).toBeGreaterThan(0);
   });
 });
 

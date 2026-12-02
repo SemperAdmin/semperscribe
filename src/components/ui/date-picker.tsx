@@ -44,7 +44,12 @@ const FIRST_YEAR = 1950
 /** Appointments and EAS dates look ahead; this many years past today. */
 const YEARS_AHEAD = 10
 
-export function DatePicker({ date, setDate, placeholder = "Pick a date", className, id, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy }: DatePickerProps) {
+export function DatePicker({ date: rawDate, setDate, placeholder = "Pick a date", className, id, "aria-labelledby": ariaLabelledBy, "aria-describedby": ariaDescribedBy }: DatePickerProps) {
+  // A stored value the caller could not parse arrives as an Invalid Date.
+  // format() throws RangeError on one, which took the whole page down when
+  // the Endorsement template's "5 Jan 26" reached a picker that expected
+  // yyyy-MM-dd. Treat it as no date, so the field shows the placeholder.
+  const date = rawDate && !Number.isNaN(rawDate.getTime()) ? rawDate : undefined
   const [open, setOpen] = React.useState(false)
   // Browsed month, held locally so the year/month dropdowns and the arrows
   // actually move the calendar. Re-seeded on every open so it starts on the

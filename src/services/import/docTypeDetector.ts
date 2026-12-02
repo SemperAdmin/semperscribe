@@ -1,4 +1,5 @@
 import { Confidence, ExtractedText } from './extractionTypes';
+import { ENDORSEMENT_LINE_RE } from './endorsementLine';
 
 /**
  * Heuristic document-type detection for the Word/PDF import pipeline.
@@ -7,7 +8,7 @@ import { Confidence, ExtractedText } from './extractionTypes';
  * that distinguish the standard-letter family (basic letter, MFR,
  * letterhead memo, from-to memo) and the civilian business letter, which
  * is identified by its salutation. Types the importer does not support yet
- * (endorsements, directives, bulletins, NAVMC forms, AMHS messages) are
+ * (directives, bulletins, NAVMC forms, AMHS messages) are
  * still recognized so the user gets a clear "importing as Basic Letter"
  * warning instead of a silent misclassification.
  *
@@ -141,7 +142,6 @@ function looksLikeAForm(text: ExtractedText, window: string[]): boolean {
 
 /** Recognized-but-unsupported headings, with a label for the warning. */
 const UNSUPPORTED_SIGNALS: { re: RegExp; label: string }[] = [
-  { re: /^(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH|TENTH)\s+ENDORSEMENT\b/i, label: 'an endorsement' },
   { re: /^MARINE CORPS ORDER\b|^MCO\s+\d/i, label: 'a Marine Corps Order' },
   { re: /^MCBUL\b|^MARINE CORPS BULLETIN\b/i, label: 'a Marine Corps Bulletin' },
   { re: /^NAVMC\b/i, label: 'a NAVMC form' },
@@ -196,12 +196,18 @@ export function detectDocumentType(text: ExtractedText): DocTypeDetection {
   const hasCivilianDate = window.some(l => CIVILIAN_DATE_RE.test(l));
 
   // Heading-based signals first: they are more specific than the From/To/Subj
-  // anchors, which unsupported types (e.g. endorsements) also contain.
+  // anchors, which endorsements and unsupported types also contain.
   for (const line of window) {
     if (!line) continue;
 
     if (MFR_RE.test(line)) {
       return { documentType: 'mfr', confidence: 'high', warnings: [] };
+    }
+
+    // M-5216.5 9-2.1: an endorsement carries From/To/Subj like a basic
+    // letter, so the identification line is what separates the two.
+    if (ENDORSEMENT_LINE_RE.test(line)) {
+      return { documentType: 'endorsement', confidence: 'high', warnings: [] };
     }
 
     const unsupported = UNSUPPORTED_SIGNALS.find(sig => sig.re.test(line));

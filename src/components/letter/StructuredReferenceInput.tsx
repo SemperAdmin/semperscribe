@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { parseAndFormatDate } from '@/lib/date-utils';
+import { parseNavalDate } from '@/lib/counseling';
 import { REFERENCE_TYPES, COMMON_ORIGINATORS } from '@/lib/constants';
 import { FormData } from '@/types';
 import { Label } from '@/components/ui/label';
@@ -123,7 +124,7 @@ export function StructuredReferenceInput({ formData, setFormData }: StructuredRe
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold uppercase text-muted-foreground">Date</Label>
             <DatePicker
-              date={formData.referenceDate ? new Date(formData.referenceDate + 'T00:00:00') : undefined}
+              date={parseNavalDate(formData.referenceDate) ?? undefined}
               setDate={(d) => updateReference('date', d ? format(d, 'yyyy-MM-dd') : '')}
               placeholder="Pick a date"
             />
