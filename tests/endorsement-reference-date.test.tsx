@@ -25,7 +25,7 @@ describe('DatePicker', () => {
 });
 
 describe('StructuredReferenceInput', () => {
-  const base = EndorsementTemplate.formData as unknown as FormData;
+  const base = EndorsementTemplate.defaultData as unknown as FormData;
 
   it.each([
     ['naval, as the shipped template stores it', '5 Jan 26'],
