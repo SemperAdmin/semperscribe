@@ -1,4 +1,5 @@
 import { ParagraphData } from '@/types';
+import { ENDORSEMENT_LEVELS } from './endorsementLine';
 
 /**
  * Shared types for the Word/PDF document import pipeline.
@@ -50,7 +51,17 @@ export type ExtractedFieldName =
   | 'recipientAddress'
   | 'salutation'
   | 'complimentaryClose'
-  | 'signerTitle';
+  | 'signerTitle'
+  // Endorsement fields (M-5216.5 9-2.1). Only the endorsement parse path
+  // sets these, from the identification line and the first Ref/Encl marker.
+  | 'endorsementLevel'
+  | 'basicLetterReference'
+  | 'referenceWho'
+  | 'referenceType'
+  | 'basicLetterSsic'
+  | 'referenceDate'
+  | 'startingReferenceLevel'
+  | 'startingEnclosureNumber';
 
 export type ExtractedFieldMap = Partial<Record<ExtractedFieldName, ExtractedField>>;
 
@@ -87,6 +98,14 @@ export function toImportPayload(result: ExtractionResult): ImportPayload {
   const formData: ImportPayload['formData'] = { documentType: result.documentType };
   for (const [name, field] of Object.entries(result.fields)) {
     if (field) formData[name] = field.value;
+  }
+  // The review grid lets the level be retyped ("first"); the schema takes
+  // only the upper-case ordinals, so anything else is dropped rather than
+  // saved as a value the editor's select cannot show.
+  if (typeof formData.endorsementLevel === 'string') {
+    const level = formData.endorsementLevel.trim().toUpperCase();
+    if (ENDORSEMENT_LEVELS.includes(level as never)) formData.endorsementLevel = level;
+    else delete formData.endorsementLevel;
   }
   return {
     formData,

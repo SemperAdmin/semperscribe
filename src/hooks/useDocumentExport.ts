@@ -5,6 +5,7 @@ import { getExportBlockers, secnavPageCapIssue } from '@/lib/letter-validators';
 import type { ValidationIssue } from '@/lib/letter-validators';
 import { getExportFilename, mergeAdminSubsections } from '@/lib/naval-format-utils';
 import { generatePdfForDocType } from '@/services/export/pdfPipelineService';
+import { applyDocxProperties, applyPdfProperties, documentProperties, KEEPS_OWN_PROPERTIES } from '@/lib/document-properties';
 import { downloadDocument } from '@/services/export/index';
 import { resolveSamePageRender, SKIPS_LETTER_PASSES, type DocumentDataSlices, type SamePageHostResolver } from './useLivePreview';
 import { isSamePageEndorsement } from '@/lib/same-page-endorsement';
@@ -262,6 +263,20 @@ export function useDocumentExport({ data, applySignatureFields, enclosureRows, e
             bannerText: cls.enabled ? bannerText(cls) : undefined,
           });
           blob = new Blob([new Uint8Array(mergedBytes)], { type: 'application/pdf' });
+        }
+      }
+
+      // Title, author (the signer), subject and keywords on the file
+      // itself, for whoever files it. See src/lib/document-properties.ts.
+      // Best effort: a file the stamp cannot open still goes out as built.
+      if (!KEEPS_OWN_PROPERTIES.has(formData.documentType)) {
+        try {
+          const props = documentProperties(formData);
+          blob = format === 'pdf'
+            ? new Blob([new Uint8Array(await applyPdfProperties(await blob.arrayBuffer(), props))], { type: 'application/pdf' })
+            : await applyDocxProperties(blob, props);
+        } catch (err) {
+          console.warn('File properties were not written:', err);
         }
       }
 

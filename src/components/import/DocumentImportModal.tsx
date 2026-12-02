@@ -31,13 +31,14 @@ import {
 } from '@/services/import/extractionTypes';
 import { DocTypeDetection } from '@/services/import/docTypeDetector';
 
-/** Types the import pipeline supports in v1 (the standard-letter family). */
+/** Types the import pipeline supports: the standard-letter family and endorsements. */
 const IMPORTABLE_TYPES: { id: string; label: string }[] = [
   { id: 'basic', label: 'Basic Letter' },
   { id: 'mfr', label: 'Memorandum for the Record' },
   { id: 'letterhead-memo', label: 'Letterhead Memo' },
   { id: 'from-to-memo', label: 'From-To Memo' },
   { id: 'business-letter', label: 'Business Letter' },
+  { id: 'endorsement', label: 'Endorsement' },
 ];
 
 const FIELD_ROWS: { name: ExtractedFieldName; label: string }[] = [
@@ -78,6 +79,23 @@ const CIVILIAN_FIELD_ROWS: { name: ExtractedFieldName; label: string }[] = [
   { name: 'sig', label: 'Signature Name' },
   { name: 'signerTitle', label: 'Signer Title' },
   { name: 'delegationText', label: 'Delegation Text' },
+];
+
+/**
+ * An endorsement is a standard letter plus its identification line
+ * (M-5216.5 9-2.1), so the review grid adds the line's parts and the
+ * Ref/Encl starting points it continues from the basic letter.
+ */
+const ENDORSEMENT_FIELD_ROWS: { name: ExtractedFieldName; label: string }[] = [
+  { name: 'endorsementLevel', label: 'Endorsement Level' },
+  { name: 'basicLetterReference', label: 'Basic Letter Reference' },
+  { name: 'referenceWho', label: 'Basic Letter From' },
+  { name: 'referenceType', label: 'Basic Letter Type' },
+  { name: 'basicLetterSsic', label: 'Basic Letter SSIC' },
+  { name: 'referenceDate', label: 'Basic Letter Date' },
+  ...FIELD_ROWS,
+  { name: 'startingReferenceLevel', label: 'First Reference Letter' },
+  { name: 'startingEnclosureNumber', label: 'First Enclosure Number' },
 ];
 
 const LIST_ROWS: { key: ListKey; label: string }[] = [
@@ -164,7 +182,9 @@ const MULTILINE_FIELDS = new Set<ExtractedFieldName>(['recipientAddress']);
 
 /** The review grid's row set for a document type. */
 function rowsFor(documentType: string): { name: ExtractedFieldName; label: string }[] {
-  return documentType === 'business-letter' ? CIVILIAN_FIELD_ROWS : FIELD_ROWS;
+  if (documentType === 'business-letter') return CIVILIAN_FIELD_ROWS;
+  if (documentType === 'endorsement') return ENDORSEMENT_FIELD_ROWS;
+  return FIELD_ROWS;
 }
 
 function stateFromResult(result: ExtractionResult): EditableState {

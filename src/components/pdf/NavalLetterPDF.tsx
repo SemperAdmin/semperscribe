@@ -895,9 +895,13 @@ export function NavalLetterPDF({
 
   return (
     <Document
+      // The signer is the author; the app is only the creator. The export
+      // step stamps the full set (src/lib/document-properties.ts).
       title={formData.subj || 'Naval Letter'}
-      author="by Semper Admin"
-      subject="Generated Naval Letter Format"
+      author={formData.sig?.trim() || undefined}
+      subject={[formData.ssic && `SSIC ${formData.ssic}`, formData.subj].filter(Boolean).join(': ') || undefined}
+      creator="SemperScribe"
+      producer="SemperScribe"
     >
       <Page size="LETTER" style={[styles.page, formData.isShortLetter ? { paddingLeft: 144, paddingRight: 144 } : {}]}>
         {/* Continuation page header - Subject line on pages 2+ (absolutely positioned) */}

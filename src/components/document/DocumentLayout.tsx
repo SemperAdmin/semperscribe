@@ -82,6 +82,8 @@ interface DocumentLayoutProps {
   indentParagraph?: (id: number, maxLevel?: number) => void;
   outdentParagraph?: (id: number) => void;
   updateParagraphContent: (id: number, content: string) => void;
+  /** Enter or a multi-line paste in a paragraph: see useParagraphs.splitParagraph. */
+  splitParagraph?: (id: number, segments: string[]) => void;
   updateParagraphMarking: (id: number, marking: string) => void;
   toggleVoiceInput: (id: number) => void;
   addParagraph: (type: 'main' | 'sub' | 'same' | 'up', afterId: number) => void;
@@ -148,6 +150,7 @@ export function DocumentLayout({
   indentParagraph,
   outdentParagraph,
   updateParagraphContent,
+  splitParagraph,
   updateParagraphMarking,
   toggleVoiceInput,
   addParagraph,
@@ -413,6 +416,7 @@ export function DocumentLayout({
               indentParagraph={indentParagraph}
               outdentParagraph={outdentParagraph}
               updateParagraphContent={updateParagraphContent}
+              splitParagraph={splitParagraph}
               toggleVoiceInput={toggleVoiceInput}
               addParagraph={addParagraph}
               removeParagraph={removeParagraph}

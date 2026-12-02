@@ -1,3 +1,4 @@
+import { parseEndorsementLine } from './endorsementLine';
 import { ParagraphData } from '@/types';
 import { validateSSIC, validateSubject, validateFromTo } from '@/lib/validation-utils';
 import { parseAndFormatDate } from '@/lib/date-utils';
@@ -138,6 +139,7 @@ export function parseCorrespondence(text: ExtractedText, documentType: string = 
   // complimentary close. Each of those needs different handling from the
   // naval standard letter, so the flag is threaded through the parse.
   const isCivilian = documentType === 'business-letter';
+  const isEndorsement = documentType === 'endorsement';
   const lines = text.lines.map(l => l.trim());
   const claimed = new Array<boolean>(lines.length).fill(false);
   const fields: ExtractedFieldMap = {};
@@ -176,6 +178,34 @@ export function parseCorrespondence(text: ExtractedText, documentType: string = 
     headerEnd = Math.min(anchorIdx, bodyIdx);
   }
 
+  // --- Endorsement identification line (endorsement only) --------------------
+  // M-5216.5 9-2.1.a: left margin, between the date and From. Claimed here
+  // so the letterhead pass below never buffers it as an address line.
+  if (isEndorsement) {
+    const idx = lines.findIndex((l, i) => i < headerEnd && parseEndorsementLine(l) !== null);
+    if (idx === -1) {
+      warnings.push('No endorsement line ("FIRST ENDORSEMENT on ...") found above From; set the endorsement level and basic letter reference by hand.');
+    } else {
+      const parsed = parseEndorsementLine(lines[idx])!;
+      claim(idx);
+      setField('endorsementLevel', parsed.level, 'high', [idx]);
+      if (parsed.reference) {
+        setField('basicLetterReference', parsed.reference, 'high', [idx]);
+        const decomposed = Boolean(parsed.who && parsed.type && parsed.date);
+        if (parsed.who) setField('referenceWho', parsed.who, decomposed ? 'high' : 'low', [idx]);
+        if (parsed.type) setField('referenceType', parsed.type, 'high', [idx]);
+        if (parsed.ssic) setField('basicLetterSsic', parsed.ssic, 'high', [idx]);
+        if (parsed.date) {
+          const navalDate = parseAndFormatDate(parsed.date);
+          setField('referenceDate', navalDate, dateConfidence(navalDate), [idx]);
+        }
+        if (!decomposed) {
+          warnings.push('The basic letter reference was kept as written, but its originator, type or date could not be separated out; check the reference components after import.');
+        }
+      }
+    }
+  }
+
   // --- Header / letterhead block ---------------------------------------------
   let ssicIdx = -1;
   let expectAddress = 0;
@@ -200,6 +230,7 @@ export function parseCorrespondence(text: ExtractedText, documentType: string = 
   for (let i = 0; i < headerEnd; i++) {
     const s = lines[i];
     if (!s) { expectAddress = 0; flushAddress(); continue; }
+    if (claimed[i]) { expectAddress = 0; flushAddress(); continue; }
 
     const combined = s.match(COMBINED_HEADER_RE);
     if (combined && !fields.ssic) {
@@ -377,12 +408,24 @@ export function parseCorrespondence(text: ExtractedText, documentType: string = 
       case 'via':
         vias.push(...splitMarkedItems(joined, /\((\d{1,2})\)/g));
         break;
-      case 'ref':
+      case 'ref': {
+        // An endorsement continues the basic letter's lettering (9-2.3),
+        // so its first marker is where the editor starts counting.
+        const first = /^\(([a-z]{1,2})\)/.exec(joined);
+        if (isEndorsement && first && references.length === 0) {
+          setField('startingReferenceLevel', first[1], 'high', sourceLines);
+        }
         references.push(...splitMarkedItems(joined, /\(([a-z]{1,2})\)/g));
         break;
-      case 'encl':
+      }
+      case 'encl': {
+        const first = /^\((\d{1,2})\)/.exec(joined);
+        if (isEndorsement && first && enclosures.length === 0) {
+          setField('startingEnclosureNumber', first[1], 'high', sourceLines);
+        }
         enclosures.push(...splitMarkedItems(joined, /\((\d{1,2})\)/g));
         break;
+      }
     }
   };
 

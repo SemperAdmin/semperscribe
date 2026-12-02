@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { GunnyBotDraftControl } from '@/components/gunnybot/GunnyBotDraftControl';
 
 interface ParagraphSectionProps {
@@ -35,6 +35,8 @@ interface ParagraphSectionProps {
   indentParagraph?: (id: number, maxLevel?: number) => void;
   outdentParagraph?: (id: number) => void;
   updateParagraphContent: (id: number, content: string) => void;
+  /** Enter or a multi-line paste in a paragraph: see useParagraphs.splitParagraph. */
+  splitParagraph?: (id: number, segments: string[]) => void;
   toggleVoiceInput: (id: number) => void;
   addParagraph: (type: 'main' | 'sub' | 'same' | 'up', afterId: number) => void;
   removeParagraph: (id: number) => void;
@@ -65,6 +67,7 @@ export function ParagraphSection({
   indentParagraph,
   outdentParagraph,
   updateParagraphContent,
+  splitParagraph,
   toggleVoiceInput,
   addParagraph,
   removeParagraph,
@@ -157,6 +160,20 @@ export function ParagraphSection({
     };
     return colors[level as keyof typeof colors] || 'bg-background border-border';
   };
+
+  // The paragraph a split just created, opened for typing with the
+  // cursor at `caret`. Its id is predictable: splitParagraph hands out
+  // max + 1, max + 2, ... to the new paragraphs in order.
+  const [pendingEdit, setPendingEdit] = useState<{ id: number; caret: number } | null>(null);
+  const clearPendingEdit = useCallback(() => setPendingEdit(null), []);
+  const handleSplit = splitParagraph
+    ? (id: number, segments: string[], caret: number) => {
+        if (segments.length < 2) return;
+        const firstNewId = (paragraphs.length > 0 ? Math.max(...paragraphs.map(p => p.id)) : 0) + 1;
+        splitParagraph(id, segments);
+        setPendingEdit({ id: firstNewId + segments.length - 2, caret });
+      }
+    : undefined;
 
   const handleGunnyInsert = (text: string) => {
     const newId = (paragraphs.length > 0 ? Math.max(...paragraphs.map(p => p.id)) : 0) + 1;
@@ -350,6 +367,9 @@ export function ParagraphSection({
             levelColor={getLevelColor(paragraph.level)}
             titleBadgeColor="bg-primary/10 text-primary border border-primary/20"
             onUpdateContent={updateParagraphContent}
+            onSplit={handleSplit}
+            autoEditCaret={pendingEdit?.id === paragraph.id ? pendingEdit.caret : null}
+            onAutoEditDone={clearPendingEdit}
             onMoveUp={moveParagraphUp}
             onMoveDown={moveParagraphDown}
             onToggleVoice={toggleVoiceInput}
