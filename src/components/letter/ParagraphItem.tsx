@@ -32,6 +32,15 @@ import { GunnyBotRewriteControl } from '@/components/gunnybot/GunnyBotRewriteCon
 
 interface ParagraphItemProps {
   paragraph: ParagraphData;
+  /**
+   * Enter or a multi-line paste: the text as segments, the first staying
+   * here and each later one a new paragraph after it at this level, and
+   * where the cursor goes in the last new one. Absent, Enter does nothing.
+   */
+  onSplit?: (id: number, segments: string[], caret: number) => void;
+  /** Set when a split just created this paragraph: open it, cursor here. */
+  autoEditCaret?: number | null;
+  onAutoEditDone?: () => void;
   index: number;
   totalParagraphs: number;
   activeVoiceInput: number | null;
@@ -94,6 +103,9 @@ function renderFormattedPreview(text: string): React.ReactNode[] {
 
 export function ParagraphItem({
   paragraph,
+  onSplit,
+  autoEditCaret,
+  onAutoEditDone,
   index,
   totalParagraphs,
   activeVoiceInput,
@@ -138,7 +150,9 @@ export function ParagraphItem({
   const readRef = useRef<HTMLDivElement>(null);
   const [localContent, setLocalContent] = useState(paragraph.content || '');
   const lastEmitted = useRef(paragraph.content || '');
-  const [isEditing, setIsEditing] = useState(false);
+  // A paragraph a split just created mounts already open: the split and
+  // the cursor request land in one render, so no effect has to flip this.
+  const [isEditing, setIsEditing] = useState(() => autoEditCaret !== null && autoEditCaret !== undefined);
   const { issues: spellIssues } = useSpellCheck(localContent);
 
   // Sync from props if paragraph.content changes externally
@@ -176,6 +190,74 @@ export function ParagraphItem({
   // when the citation is a bullet or blank.
   const citationLabel = /[0-9a-z]/i.test(citation) ? citation.replace(/[.\s]+$/, '') : String(index + 1);
   const bodyLabel = `Paragraph ${citationLabel} body`;
+
+  // A split just made this paragraph: open it for typing with the cursor
+  // where the text continues, so Enter feels like a word processor.
+  useEffect(() => {
+    if (autoEditCaret === null || autoEditCaret === undefined) return;
+    const timer = setTimeout(() => {
+      const ta = textareaRef.current;
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(autoEditCaret, autoEditCaret);
+      }
+      onAutoEditDone?.();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [autoEditCaret, onAutoEditDone]);
+
+  /** Keeps this paragraph's text in step with what the split stored. */
+  const settleLocal = (text: string) => {
+    lastEmitted.current = text;
+    setLocalContent(text);
+  };
+
+  // Enter starts the next paragraph at the cursor. M-5216.5 has no line
+  // break inside a paragraph, and the store strips one to a space, which
+  // read as the app throwing the new line back onto the old one.
+  const splitAtCursor = (ta: HTMLTextAreaElement) => {
+    if (!onSplit) return;
+    const before = ta.value.slice(0, ta.selectionStart).replace(/\s+$/, '');
+    const after = ta.value.slice(ta.selectionEnd).replace(/^\s+/, '');
+    settleLocal(before);
+    onSplit(paragraph.id, [before, after], 0);
+  };
+
+  // A pasted block of lines becomes one paragraph per line rather than a
+  // single run-on paragraph. Blank lines between them are dropped.
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!onSplit) return;
+    const text = e.clipboardData.getData('text/plain');
+    if (!/[\r\n]/.test(text)) return;
+    e.preventDefault();
+    const ta = e.currentTarget;
+    const before = ta.value.slice(0, ta.selectionStart);
+    const after = ta.value.slice(ta.selectionEnd);
+    const lines = text.split(/\r\n|\r|\n/).filter(l => l.trim());
+    if (lines.length === 0) return;
+    if (lines.length === 1) {
+      const inserted = lines[0].replace(/\s+$/, after ? ' ' : '');
+      const next = before + inserted + after;
+      settleLocal(next);
+      onUpdateContent(paragraph.id, next);
+      const caret = before.length + inserted.length;
+      setTimeout(() => ta.setSelectionRange(caret, caret), 0);
+      return;
+    }
+    // Each line ends or starts a paragraph, so the edges that meet a
+    // paragraph break are trimmed. The pasted text's own outer edges,
+    // where it joins the existing text, keep their spacing.
+    const last = lines[lines.length - 1].trimStart();
+    const segments = [
+      (before + lines[0]).replace(/\s+$/, ''),
+      ...lines.slice(1, -1).map(l => l.trim()),
+      last + after,
+    ];
+    settleLocal(segments[0]);
+    onSplit(paragraph.id, segments, last.length);
+  };
+
+  const hintId = `paragraph-${paragraph.id}-enter-hint`;
 
   const startEditing = () => {
     setIsEditing(true);
@@ -408,8 +490,18 @@ export function ParagraphItem({
               value={localContent}
               onChange={(e) => setLocalContent(e.target.value)}
               onFocus={() => onFocus(paragraph.id)}
+              onPaste={handlePaste}
+              aria-describedby={onSplit ? hintId : undefined}
               onKeyDown={(e) => {
                 if (handleLevelKey(e)) return;
+                if (
+                  e.key === 'Enter' && onSplit && !e.altKey && !e.ctrlKey && !e.metaKey
+                  && !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  splitAtCursor(e.currentTarget);
+                  return;
+                }
                 // Escape leaves the body without reaching for the mouse.
                 // Blur commits the text and closes edit mode, so focus
                 // returns to the read view the blur puts back on screen.
@@ -458,6 +550,12 @@ export function ParagraphItem({
             {(localContent || '').length} chars
           </div>
         </div>
+
+        {isEditing && onSplit && (
+          <p id={hintId} className="text-xs text-muted-foreground">
+            Enter starts a new paragraph. Letters do not use line breaks inside a paragraph.
+          </p>
+        )}
 
         {spellIssues.length > 0 && (
           <SpellCheckBar issues={spellIssues} />

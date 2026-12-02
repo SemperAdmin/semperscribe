@@ -242,7 +242,7 @@ function NavalLetterGeneratorInner() {
   // Paragraph state and CRUD via hook
   const {
     paragraphs, setParagraphs,
-    addParagraph, removeParagraph, updateParagraphContent, updateParagraphMarking,
+    addParagraph, removeParagraph, updateParagraphContent, splitParagraph, updateParagraphMarking,
     moveParagraphUp, moveParagraphDown, indentParagraph, outdentParagraph,
     getUiCitation, validateParagraphNumbering,
   } = useParagraphs();
@@ -1562,6 +1562,7 @@ function NavalLetterGeneratorInner() {
         indentParagraph={indentParagraph}
         outdentParagraph={outdentParagraph}
         updateParagraphContent={updateParagraphContent}
+        splitParagraph={splitParagraph}
         updateParagraphMarking={updateParagraphMarking}
         toggleVoiceInput={toggleVoiceInput}
         addParagraph={addParagraph}

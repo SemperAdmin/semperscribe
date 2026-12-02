@@ -172,6 +172,7 @@ export function SamePageEndorsementSection({ formData, setFormData, vias, refere
           indentParagraph={body.indentParagraph}
           outdentParagraph={body.outdentParagraph}
           updateParagraphContent={body.updateParagraphContent}
+          splitParagraph={body.splitParagraph}
           toggleVoiceInput={() => {}}
           addParagraph={body.addParagraph}
           removeParagraph={body.removeParagraph}

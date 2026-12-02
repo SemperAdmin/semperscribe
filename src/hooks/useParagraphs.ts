@@ -200,6 +200,19 @@ function normalizeLevels(list: ParagraphData[]): ParagraphData[] {
 }
 
 /**
+ * Paragraph text as stored: odd spaces made plain, and no line breaks.
+ * A paragraph is one block in M-5216.5, and a newline inside one throws
+ * in the form previews (docs/NAVMC_10274_LAYOUT_PLAN.md).
+ */
+export function cleanParagraphContent(content: string): string {
+  return content
+    .replace(/\u00A0/g, ' ')
+    .replace(/\u2007/g, ' ')
+    .replace(/\u202F/g, ' ')
+    .replace(/[\r\n]/g, ' ');
+}
+
+/**
  * Hook for paragraph state management and CRUD operations.
  * Encapsulates add, remove, move, update, citation generation, and validation.
  */
@@ -265,13 +278,40 @@ export function useParagraphs(initialParagraphs?: ParagraphData[]) {
   }, []);
 
   const updateParagraphContent = useCallback((id: number, content: string) => {
-    const cleanedContent = content
-      .replace(/\u00A0/g, ' ')
-      .replace(/\u2007/g, ' ')
-      .replace(/\u202F/g, ' ')
-      .replace(/[\r\n]/g, ' ');
-
+    const cleanedContent = cleanParagraphContent(content);
     setParagraphs(prev => prev.map(p => p.id === id ? { ...p, content: cleanedContent } : p));
+  }, []);
+
+  /**
+   * Splits one paragraph into several at the same level. The first
+   * segment stays in the paragraph; each later one becomes a new
+   * paragraph right after it, with the next free ids in order (max + 1,
+   * max + 2, ...), which is how the caller knows where to put the cursor.
+   *
+   * This is what Enter does in a paragraph. M-5216.5 numbers every
+   * paragraph and has no line break inside one, so a hard return is
+   * read as "start the next paragraph" instead of being stripped to a
+   * space a moment after it was typed. A pasted block of lines lands
+   * here too, one paragraph per line. The portion marking carries over,
+   * since the text came out of a paragraph marked at that level.
+   */
+  const splitParagraph = useCallback((id: number, segments: string[]) => {
+    if (segments.length === 0) return;
+    setParagraphs(prev => {
+      const index = prev.findIndex(p => p.id === id);
+      if (index < 0) return prev;
+      const current = prev[index];
+      let nextId = Math.max(...prev.map(p => p.id)) + 1;
+      const inserted: ParagraphData[] = segments.slice(1).map(content => ({
+        id: nextId++,
+        level: current.level,
+        content: cleanParagraphContent(content),
+        ...(current.marking ? { marking: current.marking } : {}),
+      }));
+      const next = [...prev];
+      next.splice(index, 1, { ...current, content: cleanParagraphContent(segments[0]) }, ...inserted);
+      return next;
+    });
   }, []);
 
   // P2: portion marking level for a paragraph ('' clears to banner default)
@@ -327,6 +367,7 @@ export function useParagraphs(initialParagraphs?: ParagraphData[]) {
     addParagraph,
     removeParagraph,
     updateParagraphContent,
+    splitParagraph,
     updateParagraphMarking,
     moveParagraphUp,
     moveParagraphDown,
