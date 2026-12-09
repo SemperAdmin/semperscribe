@@ -55,21 +55,16 @@ describe('GunnyBotSettings proxy control', () => {
     expect(test.disabled).toBe(true);
   });
 
-  it('offers the local host download and the launch command when GenAI.mil has no proxy', () => {
-    render(<GunnyBotSettings />);
-    const link = screen.getByRole('link', { name: /download semperscribe_host\.py/i }) as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toMatch(/\/downloads\/semperscribe_host\.py$/);
-    expect(link.getAttribute('download')).toBe('semperscribe_host.py');
-    const tab = screen.getByRole('link', { name: /open semperscribe_host\.py in a new tab/i }) as HTMLAnchorElement;
-    expect(tab.getAttribute('href')).toBe('https://semperscribe.app.cloud.gov/downloads/semperscribe_host.py');
-    expect(tab.getAttribute('target')).toBe('_blank');
-    expect(tab.getAttribute('rel')).toContain('noopener');
-    const bat = screen.getByRole('link', { name: /download start_semperscribe_host\.bat/i }) as HTMLAnchorElement;
-    expect(bat.getAttribute('href')).toMatch(/\/downloads\/start_semperscribe_host\.bat$/);
-    expect(bat.getAttribute('download')).toBe('start_semperscribe_host.bat');
-    expect(screen.getByLabelText('PowerShell command').textContent).toContain('semperscribe_host.py');
-    expect(screen.getByText(/127\.0\.0\.1:8765/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /copy command/i })).toBeTruthy();
+  it('explains the helper but offers no download or run step while the download is disabled', () => {
+    const { container } = render(<GunnyBotSettings />);
+    const panel = screen.getByTestId('local-host-setup');
+    expect(panel.textContent).toMatch(/not available for download until this app is approved/i);
+    expect(panel.textContent).toMatch(/127\.0\.0\.1/);
+    // No link of any kind in the panel, and no helper file name, script or run command anywhere.
+    expect(panel.querySelectorAll('a').length).toBe(0);
+    expect(container.querySelector('a[href$=".py"], a[href$=".bat"], a[href$=".exe"], a[download]')).toBeNull();
+    expect(container.textContent).not.toMatch(/\.(py|bat|exe)|powershell|downloads\//i);
+    expect(screen.queryByRole('button', { name: /copy command/i })).toBeNull();
   });
 
   it('drops the warning and re-arms Test connection once a proxy is saved', () => {

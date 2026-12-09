@@ -2,7 +2,7 @@
 
 Pre-draft of artifacts an RMF Security Control Assessor would request, prepared voluntarily ahead of any DoD sponsorship. This is not an authorization package and does not substitute for one.
 
-- Last reviewed: 2026-08-04
+- Last reviewed: 2026-12-08
 - Document version: 2.0
 - System: SemperScribe Proof of Concept
 - Repo: https://github.com/SemperAdmin/semperscribe
@@ -16,7 +16,7 @@ SemperScribe is a client-side single-page application that helps users draft, fo
 
 Two facts postdate version 1.0 of this document and change the assessment.
 
-**GunnyBot.** An optional AI assistant, off unless the user supplies an API key. When invoked it transmits selected correspondence text to GenAI.mil, through a helper on the user's own machine (127.0.0.1). GenAI.mil is the only provider. Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on policy rulings, and neither is reachable. This is the system's only runtime egress path and its only interconnection. Implementation in `src/lib/gunnybot/`, single `fetch` call site in `client.ts`.
+**GunnyBot.** An optional AI assistant, off unless the user supplies an API key. When invoked it transmits selected correspondence text to GenAI.mil, through a helper on the user's own machine (127.0.0.1). The helper download is disabled pending an approval to operate, so GunnyBot cannot be set up from the application. GenAI.mil is the only provider. Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on policy rulings, and neither is reachable. This is the system's only runtime egress path and its only interconnection. Implementation in `src/lib/gunnybot/`, single `fetch` call site in `client.ts`.
 
 **EDMS handoff mode.** The USMC EDMS Power App, hosted on a DoD IL5 tenant, launches SemperScribe with a scalar-only prefill in a URL fragment. The handoff is inbound and one-way. The drafted document returns to EDMS as a file the user uploads by hand. SemperScribe holds no credential for EDMS, makes no call to it, and gains no access to it. EDMS remains outside the authorization boundary, per Section 8.
 

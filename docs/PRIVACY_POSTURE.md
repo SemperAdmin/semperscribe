@@ -37,7 +37,7 @@ component, is removed, so section 7 stays true.
 
 SemperScribe processes only data the user enters or imports into the in-browser form. Document drafting, formatting, validation, and export all occur locally within the user's web browser. The application performs no server-side processing of user input and operates no backend.
 
-Outbound transmission of user data occurs in exactly one circumstance: GunnyBot, the optional AI assistant. GunnyBot is off unless the user supplies an API key. When the user invokes it, the text of the request, which includes correspondence content the user selected, is transmitted to GenAI.mil, under the user's own key. The browser does not call GenAI.mil directly: the request goes to a helper the user runs on their own machine (`127.0.0.1`), which forwards it to GenAI.mil. The application refuses any proxy that is not on the local machine.
+Outbound transmission of user data occurs in exactly one circumstance: GunnyBot, the optional AI assistant. GunnyBot is off unless the user supplies an API key. When the user invokes it, the text of the request, which includes correspondence content the user selected, is transmitted to GenAI.mil, under the user's own key. The browser does not call GenAI.mil directly: the request goes to a helper the user runs on their own machine (`127.0.0.1`), which forwards it to GenAI.mil. The application refuses any proxy that is not on the local machine. The helper is not offered for download until the application has an approval to operate; the download is disabled in the application.
 
 The provider is enumerated in `src/lib/gunnybot/providers.ts`.
 

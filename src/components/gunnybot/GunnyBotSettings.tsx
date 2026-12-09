@@ -30,6 +30,7 @@ import {
 import type { GunnyProviderId } from '@/lib/gunnybot/types';
 import { dataNotice } from '@/lib/gunnybot/data-notice';
 import {
+  HELPER_DOWNLOAD_ENABLED,
   HOST_SCRIPT_NAME,
   HOST_DEFAULT_ORIGIN,
   HOST_LAUNCH_COMMAND,
@@ -401,6 +402,28 @@ export function GunnyBotSettings() {
  * (defaultLoopbackProxyUrl), so after these steps the user only types the key.
  */
 function LocalHostSetup({ onCopied }: { onCopied: () => void }) {
+  if (!HELPER_DOWNLOAD_ENABLED) return <LocalHostNotice />;
+  return <LocalHostSetupSteps onCopied={onCopied} />;
+}
+
+/** Shown while the helper download is off: what it is, no download, no run steps. */
+function LocalHostNotice() {
+  return (
+    <div className="rounded-md border border-border bg-muted/30 p-3 space-y-2 text-xs" data-testid="local-host-setup">
+      <p className="font-semibold text-foreground">GunnyBot for GenAI.mil</p>
+      <p className="text-muted-foreground">
+        GunnyBot uses GenAI.mil through a small helper that runs on your own computer. The helper is
+        not available for download until this app is approved for official use.
+      </p>
+      <p className="text-muted-foreground">
+        Once available, the helper listens only on your own computer (127.0.0.1), talks only to
+        GenAI.mil, and keeps your key in memory.
+      </p>
+    </div>
+  );
+}
+
+function LocalHostSetupSteps({ onCopied }: { onCopied: () => void }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(HOST_LAUNCH_COMMAND);
