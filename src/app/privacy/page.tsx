@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const LAST_REVIEWED = '2026-12-08';
-const DOC_VERSION = '1.4';
+const DOC_VERSION = '1.5';
 /** Inlined at build time from package.json via next.config.ts. */
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
 
@@ -98,7 +98,7 @@ export default function PrivacyAndSecurityNoticePage() {
         <section>
           <h2 className="text-lg font-semibold mb-2">5A. The GunnyBot Assistant</h2>
           <p>
-            SemperScribe includes an optional AI assistant, GunnyBot, which stays off until the user supplies a personal LLM provider API key. When the user enables it and uses a GunnyBot feature (a format or policy question, a proofreading review, a paragraph rewrite, or a drafted paragraph), the text the user submits to it leaves the browser and goes to GenAI.mil, under the user's own key. It does not go directly: GenAI.mil does not accept calls from a browser, so the text goes first to a helper the user runs on their own computer (127.0.0.1), which forwards it to api.genai.mil. The application refuses any helper address that is not on the local computer. GenAI.mil is the only provider. GenAI.mil processes that text under its own terms and privacy policy, outside SemperScribe's control.
+            SemperScribe includes an optional AI assistant, GunnyBot, which stays off until the user supplies a personal LLM provider API key. When the user enables it and uses a GunnyBot feature (a format or policy question, a proofreading review, a paragraph rewrite, or a drafted paragraph), the text the user submits to it leaves the browser and goes to GenAI.mil, under the user's own key. It does not go directly: GenAI.mil does not accept calls from a browser, so the text goes first to a helper the user runs on their own computer (127.0.0.1), which forwards it to api.genai.mil. The application refuses any helper address that is not on the local computer. The helper is not offered for download until the application has an approval to operate, so GunnyBot cannot be set up from the application at present. GenAI.mil is the only provider. GenAI.mil processes that text under its own terms and privacy policy, outside SemperScribe's control.
           </p>
           <p className="mt-2">
             The API key is held in browser session memory only. It clears when the tab closes, is never written to disk, and is never sent to any SemperScribe-controlled host. GunnyBot output is advisory only. The user reviews and accepts any change, and nothing is written to the document automatically.

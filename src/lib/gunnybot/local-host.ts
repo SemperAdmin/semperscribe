@@ -1,14 +1,22 @@
 /**
- * The SemperScribe local host, as GunnyBot offers it for download.
+ * The SemperScribe local host, as GunnyBot would offer it for download
+ * (disabled: see HELPER_DOWNLOAD_ENABLED).
  *
  * GenAI.mil refuses calls made straight from a browser, so GunnyBot needs a
  * helper on the user's own computer (host-python/semperscribe_host.py). The
- * site serves a copy of that file next to the page, so the download comes
- * from the same place as the page, matches the deployed version, and works
- * on a network that blocks GitHub. tests/gunnybot-local-host.test.ts holds
- * the served copy byte for byte to the source and the port below to the
- * script's default.
+ * helper is not served for download until the app is approved for official
+ * use. tests/gunnybot-local-host.test.ts holds the port below to the
+ * script's default and checks that no helper file is served.
  */
+
+/**
+ * Whether GunnyBot may offer the local helper for download. Off until the
+ * app has an approval to operate. While false, the settings panel shows a
+ * notice and renders no download link, file name or run command. Turning it
+ * on also needs the helper files restored to public/downloads/ (they are not
+ * served now); tests/gunnybot-local-host.test.ts fails until then, on purpose.
+ */
+export const HELPER_DOWNLOAD_ENABLED = false;
 
 export const HOST_SCRIPT_NAME = 'semperscribe_host.py';
 

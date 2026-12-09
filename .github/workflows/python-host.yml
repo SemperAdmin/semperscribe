@@ -9,10 +9,12 @@ on:
     branches: [main]
     paths:
       - 'host-python/**'
+      - 'public/**'
       - '.github/workflows/python-host.yml'
   pull_request:
     paths:
       - 'host-python/**'
+      - 'public/**'
       - '.github/workflows/python-host.yml'
 
 permissions:
@@ -49,3 +51,18 @@ jobs:
 
       - name: Unit and integration tests
         run: python -m unittest -v test_semperscribe_host
+
+  # The helper is not offered for download until the app has an approval to
+  # operate. Fail if a copy or a launcher appears in the served folder.
+  not-served:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Helper is not in public/
+        run: |
+          if find public -type f \( -iname '*semperscribe_host*' -o -iname '*.bat' -o -iname '*.exe' \) | grep .; then
+            echo "::error::A helper file is in public/. Download is disabled pending approval."
+            exit 1
+          fi

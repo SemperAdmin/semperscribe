@@ -1,5 +1,9 @@
 # SemperScribe local host: build specification
 
+> **Distribution disabled.** Until the application has an approval to operate,
+> no compiled host is offered for download: not from the site, not as a
+> release asset. This document describes the build for development only.
+
 One Windows executable serves SemperScribe on loopback and forwards API
 calls to GenAI.mil. It removes the CORS problem rather than working
 around it.
