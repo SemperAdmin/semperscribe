@@ -14,17 +14,12 @@ import type {
 // The UI also accepts a custom model string, and the provider Models API
 // is the source of truth. Do not treat these as exhaustive.
 
-const GEMINI_MODELS: GunnyModel[] = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', contextWindow: 1000000 },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', contextWindow: 1000000 },
-];
-
 // GenAI.mil (STARK) catalog, read from the published capability matrix on
 // 2026-11-28. Evidence and the full matrix: docs/STARK_API_FINDINGS.md.
 //
 // Only the standard-lane -withtools models are listed. The default comes
-// first and is the model in STARK's own quickstart. gemini-2.5-flash, the
-// previous entry, is absent from the matrix and returned a model error on
+// first and is the model in STARK's own quickstart. the previous
+// entry, a model name from another service, is absent from the matrix and returned a model error on
 // a valid key.
 //
 // Deliberately NOT listed: the five free assist-lane models (see
@@ -71,28 +66,7 @@ export function genaimilLane(modelId: string): 'standard' | 'assist' | 'unknown'
   return 'unknown';
 }
 
-const GEMINI_HOST = 'https://generativelanguage.googleapis.com';
 const GENAIMIL_HOST = 'https://api.genai.mil';
-
-interface GeminiContent {
-  role: string;
-  parts: { text: string }[];
-}
-
-interface GeminiGenerationConfig {
-  maxOutputTokens: number;
-  thinkingConfig?: { thinkingBudget: number };
-}
-
-interface GeminiBody {
-  contents: GeminiContent[];
-  generationConfig: GeminiGenerationConfig;
-  // The Content schema declares parts as repeated. The live endpoint also
-  // accepts a single object and coerces it, verified against the API on
-  // 2026-07-30: both shapes returned identical output and an identical
-  // promptTokenCount. The array is the documented form, so use it.
-  systemInstruction?: { parts: { text: string }[] };
-}
 
 interface OpenAICompatibleBody {
   model: string;
@@ -107,89 +81,6 @@ function joinSystem(req: GunnyRequest): string {
     .map(m => m.content)
     .join('\n\n');
 }
-
-// Gemini: browser-direct CONDITIONAL per the Phase 0 verdict (0.6).
-// The key rides the x-goog-api-key header, not the query string, so it stays
-// out of URLs and logs. Google answers the preflight for it, so it adds no
-// extra round trip.
-export const geminiAdapter: ProviderAdapter = {
-  id: 'gemini',
-  label: 'Google Gemini',
-  models: GEMINI_MODELS,
-  browserDirect: true,
-
-  // Google has issued more than one key format. A working key measured on
-  // 2026-07-30 was 53 characters and did not start with "AIza", so the old
-  // prefix requirement rejected a valid key and showed a misleading
-  // warning. Check only for length and for another provider's prefix.
-  validateKeyShape(key: string): boolean {
-    const trimmed = key.trim();
-    if (trimmed.length < 30) {
-      return false;
-    }
-    // "sk-" covers Anthropic and OpenAI keys pasted into the wrong slot.
-    return !trimmed.startsWith('sk-');
-  },
-
-  buildRequest(req: GunnyRequest): GunnyHttpRequest {
-    const system = joinSystem(req);
-    const contents: GeminiContent[] = req.messages
-      .filter(m => m.role !== 'system')
-      .map(m => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
-      }));
-    const generationConfig: GeminiGenerationConfig = { maxOutputTokens: req.maxOutputTokens };
-    if (req.disableReasoning === true) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
-    const body: GeminiBody = { contents, generationConfig };
-    if (system.length > 0) {
-      body.systemInstruction = { parts: [{ text: system }] };
-    }
-    const host = req.proxyBaseUrl ?? GEMINI_HOST;
-    const url =
-      host +
-      '/v1beta/models/' +
-      req.model +
-      ':streamGenerateContent?alt=sse';
-    return {
-      url,
-      // Key rides a header, not the query string, so it stays out of
-      // proxy/access logs. content-type already forces a CORS preflight,
-      // so x-goog-api-key adds no extra round trip.
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': req.apiKey },
-      body: JSON.stringify(body),
-    };
-  },
-
-  parseStreamChunk(raw: string): GunnyStreamEvent[] {
-    const trimmed = raw.trim();
-    if (trimmed.length === 0 || trimmed === '[DONE]') {
-      return [];
-    }
-    let json: any;
-    try {
-      json = JSON.parse(trimmed);
-    } catch {
-      return [];
-    }
-    const events: GunnyStreamEvent[] = [];
-    const candidate = json.candidates?.[0];
-    const parts = candidate?.content?.parts;
-    if (Array.isArray(parts)) {
-      for (const part of parts) {
-        if (typeof part?.text === 'string' && part.text.length > 0) {
-          events.push({ kind: 'token', text: part.text });
-        }
-      }
-    }
-    if (candidate?.finishReason) {
-      events.push({ kind: 'done', stopReason: String(candidate.finishReason) });
-    }
-    return events;
-  },
-};
 
 // GenAI.mil: the DoD GenAI gateway. OpenAI-compatible chat completions
 // (Bearer auth, POST /v1/chat/completions).
@@ -296,15 +187,23 @@ export const genaimilAdapter: ProviderAdapter = {
   },
 };
 
-// OpenAI and Azure are NO-GO for direct browser calls per the Phase 0
-// verdict. They stay null until the optional user-proxy path ships.
-export const PROVIDER_REGISTRY: Record<GunnyProviderId, ProviderAdapter | null> = {
-  gemini: geminiAdapter,
+// GenAI.mil is the only provider. Commercial providers were removed so
+// that no draft text can leave for a commercial host from the browser.
+export const PROVIDER_REGISTRY: Record<GunnyProviderId, ProviderAdapter> = {
   genaimil: genaimilAdapter,
-  openai: null,
-  azure: null,
 };
 
-export function getAdapter(id: GunnyProviderId): ProviderAdapter | null {
-  return PROVIDER_REGISTRY[id];
+/**
+ * Resolve any provider value, including one persisted by an older build
+ * ("gemini", "anthropic", "openai", "azure"), to a provider that exists.
+ * There is exactly one, so everything resolves to GenAI.mil. Never throws.
+ */
+export function resolveProviderId(_value?: unknown): GunnyProviderId {
+  return 'genaimil';
+}
+
+export function getAdapter(id: string): ProviderAdapter | null {
+  return Object.prototype.hasOwnProperty.call(PROVIDER_REGISTRY, id)
+    ? PROVIDER_REGISTRY[id as GunnyProviderId]
+    : null;
 }

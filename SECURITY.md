@@ -33,7 +33,7 @@ Reporters are welcome to escalate publicly after a reasonable disclosure window 
 
 The following are explicit non-concerns for this PoC.
 
-- Findings against the live GitHub Pages deployment URL (the site is a static export with no backend).
+- Findings against the live deployment URLs, cloud.gov and GitHub Pages (the site is a static export with no backend).
 - Findings that require an attacker to first compromise the user's workstation, browser, or local file system.
 - Findings against samples in `public/examples/`, `public/templates/`, and `sample-directive.nldp` which contain only fictional data per the audit pass.
 - Advisories the CI audit gate already blocks. Every test run executes `npm audit --omit=dev --audit-level=high` against the production tree, and Dependabot files weekly updates for the rest. As of 2026-10-22 `npm audit` reports no finding at any severity in the production tree, and none at moderate or below anywhere: `postcss-selector-parser` is pinned to its patched 7.1.x under Tailwind 3 and `argparse` to 2.x under `mammoth` (whose command-line binary alone used it, and whose browser library the app imports does not), which removes `sprintf-js` from the tree. The development tree carries one unpatched advisory, `braces` 3.0.3 (GHSA-vfj7-8cjw-p6xm, no fixed release), reached only through the Tailwind 3 toolchain, `gh-pages` and the Next ESLint plugin at build time; none of that code ships, and the alert is closed by dismissal, not by a version, until upstream publishes one.
@@ -96,7 +96,7 @@ not a finding. See [`docs/COMPANION.md`](docs/COMPANION.md).
 
 ## Third-Party Data Flow (GunnyBot)
 
-SemperScribe includes an optional assistant, GunnyBot, disabled until the user supplies a personal LLM provider API key. When enabled and used, GunnyBot sends the text the user submits to it (a typed question, a draft paragraph, or the document body for a review) directly from the browser to the user-chosen provider (Google or GenAI.mil), under the user's own key. The provider processes that text under the provider's own terms, outside SemperScribe's control. The key is held in browser session memory only, clears when the tab closes, and is never written to disk or sent to any SemperScribe-controlled host. This is an opt-in, user-controlled data flow, documented in the Privacy and Security Notice. The application applies no attestation or content filtering before sending, so the user is solely responsible for not submitting CUI, PII, or classified text to GunnyBot. This intentional flow is not an information-leakage defect. See In Scope above for the GunnyBot behavior that remains reportable.
+SemperScribe includes an optional assistant, GunnyBot, disabled until the user supplies a personal LLM provider API key. When enabled and used, GunnyBot sends the text the user submits to it (a typed question, a draft paragraph, or the document body for a review) to GenAI.mil, the only provider, through a helper on the user's own machine (127.0.0.1), under the user's own key. GenAI.mil processes that text under its own terms, outside SemperScribe's control. The key is held in browser session memory only, clears when the tab closes, and is never written to disk or sent to any SemperScribe-controlled host. This is an opt-in, user-controlled data flow, documented in the Privacy and Security Notice. The application applies no attestation or content filtering before sending, so the user is solely responsible for not submitting CUI, PII, or classified text to GunnyBot. This intentional flow is not an information-leakage defect. See In Scope above for the GunnyBot behavior that remains reportable.
 
 ## Response Security Headers
 
@@ -123,7 +123,7 @@ CSP, and WebKit enforces the inherited `frame-ancestors` on that iframe
 (measured 2026-09-10; `'none'` blanked the preview on iPhone Safari).
 Third-party framing stays refused. `frame-ancestors`, `object-src 'none'`,
 `base-uri 'self'`, `form-action 'self'`, and the constrained
-`connect-src` (self, the two AI hosts, and loopback) carry the policy's
+`connect-src` (self, GenAI.mil, and loopback) carry the policy's
 protective weight. The app has no HTML injection sink, verified in the
 2026-09-08 review, so the inline allowance carries no known live risk.
 

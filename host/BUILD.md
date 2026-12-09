@@ -70,7 +70,7 @@ http://127.0.0.1:8765/api
 same origin, so the call is same-origin and no CORS logic runs at all.
 
 `normalizeProxyUrl` accepts that URL as written. `proxy-config.ts` stores
-it per provider, so Gemini keeps going browser-direct and is untouched.
+it per provider. GenAI.mil is the only provider.
 
 
 ---

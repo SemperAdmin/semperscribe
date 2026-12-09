@@ -39,7 +39,7 @@ import {
   hostScriptHref,
 } from '@/lib/gunnybot/local-host';
 import { useToast } from '@/hooks/use-toast';
-import { isEdmsMode, EDMS_ALLOWED_PROVIDER } from '@/lib/edms-mode';
+import { isEdmsMode } from '@/lib/edms-mode';
 
 function hostOf(url: string): string {
   const c = classifyProxyUrl(url);
@@ -71,23 +71,8 @@ export function GunnyBotSettings() {
   // Proxy base URL for the selected provider. Kept in step from
   // handleProviderChange and the save/clear handlers afterwards.
   const [proxySaved, setProxySaved] = useSyncedState(hydrated, (h): string | null =>
-    h ? getProxyUrl(isEdmsMode() ? EDMS_ALLOWED_PROVIDER : provider) : null,
+    h ? getProxyUrl(provider) : null,
   );
-
-  useEffect(() => {
-    if (!isEdmsMode()) return;
-    // Snap the selection to the only cleared provider. This is a
-    // convenience so the panel matches what the gate will allow. The
-    // control itself is in lib/gunnybot/client.ts.
-    if (provider !== EDMS_ALLOWED_PROVIDER) {
-      setProvider(EDMS_ALLOWED_PROVIDER);
-      const first = getAdapter(EDMS_ALLOWED_PROVIDER)?.models[0]?.id;
-      if (first) setModel(first);
-      setKeyPresent(getKey(EDMS_ALLOWED_PROVIDER) !== null);
-    }
-    // Mount-only. EDMS mode does not change within a tab's lifetime.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const adapter = getAdapter(provider);
   const models = adapter?.models ?? [];
@@ -234,9 +219,8 @@ export function GunnyBotSettings() {
           <div className="rounded-md border border-blue-500/30 bg-blue-500/5 p-3 flex gap-2">
             <ShieldAlert className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
             <p className="text-xs text-muted-foreground">
-              EDMS mode. This draft is bound for an EDMS request, so GunnyBot is locked to GenAI.mil.
-              Commercial providers are blocked at the send path, not only here. Draft outside EDMS in a
-              new tab to use them.
+              EDMS mode. This draft is bound for an EDMS request. GunnyBot sends only to GenAI.mil,
+              through the local helper on this machine.
             </p>
           </div>
         )}
@@ -246,9 +230,6 @@ export function GunnyBotSettings() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="genaimil">GenAI.mil (DoD)</SelectItem>
-            <SelectItem value="gemini" disabled={edmsLocked}>Google Gemini</SelectItem>
-            <SelectItem value="openai" disabled>OpenAI (needs a proxy - later)</SelectItem>
-            <SelectItem value="azure" disabled>Azure OpenAI (needs a proxy - later)</SelectItem>
           </SelectContent>
         </Select>
 
@@ -294,8 +275,7 @@ export function GunnyBotSettings() {
                 </p>
                 {edmsLocked && (
                   <p className="text-red-600 dark:text-red-400">
-                    EDMS mode restricts GunnyBot to this provider, so GunnyBot stays unavailable for
-                    this draft until the proxy is running. Switching providers is not permitted here.
+                    GunnyBot stays unavailable for this draft until the local helper is running.
                   </p>
                 )}
               </div>

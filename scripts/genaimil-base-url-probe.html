@@ -102,8 +102,8 @@ const CORSPOST = { method:'POST', mode:'cors', cache:'no-store',
   headers:{ 'content-type':'application/json' }, body:'{"probe":true}' };
 
 const TESTS = [
-  { g:'controls', id:'C1', d:'Control, reachable host. no-cors GET to generativelanguage.googleapis.com. Expect OPAQUE.',
-    run: () => probe('https://generativelanguage.googleapis.com/', NOCORS) },
+  { g:'controls', id:'C1', d:'Control, reachable host. no-cors GET to example.com. Expect OPAQUE.',
+    run: () => probe('https://example.com/', NOCORS) },
   { g:'controls', id:'C2', d:'Control, unroutable host. no-cors GET to an .invalid name. Expect REJECTED.',
     run: () => probe('https://probe-control-does-not-exist.invalid/', NOCORS) },
 

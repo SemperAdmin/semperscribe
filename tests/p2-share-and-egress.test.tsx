@@ -202,7 +202,7 @@ describe('P2-2 proxy destination', () => {
     vi.stubGlobal('fetch', fetchSpy);
     const events: GunnyStreamEvent[] = [];
     await streamChat(
-      { provider: 'genaimil', model: 'gemini-2.5-flash', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
+      { provider: 'genaimil', model: 'gemini-3.8-flash-withtools', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
       { onEvent: e => events.push(e) },
     );
     return { fetchSpy, events };
@@ -243,7 +243,7 @@ describe('P2-2 proxy destination', () => {
     }));
     vi.stubGlobal('fetch', fetchSpy);
     await streamChat(
-      { provider: 'genaimil', model: 'gemini-2.5-flash', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
+      { provider: 'genaimil', model: 'gemini-3.8-flash-withtools', apiKey: 'STARK_TESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
       { onEvent: () => {} },
     );
     expect(fetchSpy).toHaveBeenCalledTimes(1);

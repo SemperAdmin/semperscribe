@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { streamChat } from '@/lib/gunnybot/client';
 import { setEdmsContext, clearEdmsContext, resetEdmsCacheForTests } from '@/lib/edms-mode';
-import type { GunnyProviderId, GunnyStreamEvent } from '@/lib/gunnybot/types';
+import type { GunnyStreamEvent } from '@/lib/gunnybot/types';
 
 /**
  * The EDMS egress restriction.
  *
  * streamChat is the only place GunnyBot calls fetch, so it is the only
- * place worth testing. If a commercial provider ever reaches fetch while
- * EDMS mode is active, correspondence from a DoD IL5 records workflow
- * leaves for a commercial API.
+ * place worth testing. GenAI.mil is the only provider the registry knows,
+ * so EDMS mode needs no separate gate: anything else has no adapter and is
+ * refused before any network call.
  */
 
 function collect() {
@@ -17,15 +17,22 @@ function collect() {
   return { events, onEvent: (e: GunnyStreamEvent) => { events.push(e); } };
 }
 
-function req(provider: GunnyProviderId) {
+function req(provider: string) {
   return {
-    provider,
+    provider: provider as 'genaimil',
     model: 'test-model',
     apiKey: 'k',
     messages: [{ role: 'user' as const, content: 'draft a letter' }],
     maxOutputTokens: 64,
+    proxyBaseUrl: 'http://127.0.0.1:8443',
   };
 }
+
+const okResponse = () =>
+  new Response(JSON.stringify({ choices: [{ message: { content: 'ready' } }] }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
 
 describe('EDMS egress restriction', () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
@@ -42,67 +49,43 @@ describe('EDMS egress restriction', () => {
     vi.unstubAllGlobals();
   });
 
-  // Gemini is the only commercial provider left in the registry after the
-  // 2026-08-10 Anthropic removal. The list form stays so a re-added
-  // provider inherits the assertion instead of shipping untested.
-  it.each<GunnyProviderId>(['gemini'])(
-    'blocks %s before any network call in EDMS mode',
+  // Fail closed. A provider the registry does not know, including the
+  // removed Gemini and Anthropic ones, never reaches fetch in any mode.
+  it.each(['gemini', 'anthropic', 'openai', 'azure', 'unknown'])(
+    'blocks %s before any network call, in EDMS mode and outside it',
     async provider => {
-      setEdmsContext({ requestId: '482', ruc: '12345', ssic: '1650', docType: 'basic-letter' });
-      resetEdmsCacheForTests();
-      const h = collect();
-      await streamChat(req(provider), h);
-      expect(fetchSpy).not.toHaveBeenCalled();
-      expect(h.events).toHaveLength(1);
-      expect(h.events[0].kind).toBe('error');
-      expect((h.events[0] as { message: string }).message).toContain('GenAI.mil');
+      for (const edms of [true, false]) {
+        if (edms) {
+          setEdmsContext({ requestId: '482', ruc: '12345', ssic: '1650', docType: 'basic-letter' });
+        } else {
+          clearEdmsContext();
+        }
+        resetEdmsCacheForTests();
+        const h = collect();
+        await streamChat(req(provider), h);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(h.events).toHaveLength(1);
+        expect(h.events[0].kind).toBe('error');
+        expect((h.events[0] as { message: string }).message).toContain('GenAI.mil');
+      }
     },
   );
 
-  // GenAI.mil needs a proxy since 2026-08-11 (browserDirect false), so
-  // this case supplies one. Without it the send path stops on the proxy
-  // requirement and never reaches the EDMS decision under test.
+  // GenAI.mil needs a proxy (browserDirect false), so req() supplies one.
   it('lets GenAI.mil through in EDMS mode', async () => {
     setEdmsContext({ requestId: '482', ruc: '12345', ssic: '1650', docType: 'basic-letter' });
     resetEdmsCacheForTests();
-    fetchSpy.mockResolvedValue(
-      new Response(JSON.stringify({ choices: [{ message: { content: 'ready' } }] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
-    );
+    fetchSpy.mockResolvedValue(okResponse());
     const h = collect();
-    await streamChat({ ...req('genaimil'), proxyBaseUrl: 'http://127.0.0.1:8443' }, h);
+    await streamChat(req('genaimil'), h);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(h.events.some(e => e.kind === 'error' && e.message.includes('Blocked'))).toBe(false);
+    expect(h.events.some(e => e.kind === 'error')).toBe(false);
   });
 
-  it('leaves commercial providers reachable outside EDMS mode', async () => {
-    fetchSpy.mockResolvedValue(new Response('', { status: 500 }));
+  it('lets GenAI.mil through outside EDMS mode', async () => {
+    fetchSpy.mockResolvedValue(okResponse());
     const h = collect();
-    await streamChat(req('gemini'), h);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-  });
-
-  // Fail closed. A provider the registry does not know is not a reason
-  // to skip the restriction.
-  it('blocks an unrecognised provider in EDMS mode', async () => {
-    setEdmsContext({ requestId: '1', ruc: 'A1', ssic: '1650', docType: 'memo' });
-    resetEdmsCacheForTests();
-    const h = collect();
-    await streamChat(req('openai'), h);
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect((h.events[0] as { message: string }).message).toContain('Blocked');
-  });
-
-  it('stops blocking once the EDMS context clears', async () => {
-    setEdmsContext({ requestId: '1', ruc: 'A1', ssic: '1650', docType: 'memo' });
-    resetEdmsCacheForTests();
-    clearEdmsContext();
-    resetEdmsCacheForTests();
-    fetchSpy.mockResolvedValue(new Response('', { status: 500 }));
-    const h = collect();
-    await streamChat(req('gemini'), h);
+    await streamChat(req('genaimil'), h);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GunnyProviderId, GunnyMessage } from '@/lib/gunnybot/types';
+import { resolveProviderId } from '@/lib/gunnybot/providers';
 
 /**
  * GunnyBot UI state. The API key never lives here - it stays in the
@@ -41,7 +42,7 @@ export const useGunnyStore = create<GunnyState>((set) => ({
   streaming: false,
   messages: [],
   setPanelOpen: (open) => set({ panelOpen: open }),
-  setProvider: (provider) => set({ provider }),
+  setProvider: (provider) => set({ provider: resolveProviderId(provider) }),
   setModel: (model) => set({ model }),
   setKeyPresent: (present) => set({ keyPresent: present }),
   setStreaming: (streaming) => set({ streaming }),

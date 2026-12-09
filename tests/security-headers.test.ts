@@ -63,14 +63,15 @@ describe('security-headers.conf', () => {
     expect(h).toMatch(/X-Content-Type-Options "nosniff"/);
   });
 
-  it('scopes connect-src to self, the AI hosts and loopback, nothing wider', () => {
+  it('scopes connect-src to self, GenAI.mil and loopback, nothing wider', () => {
     const h = headers();
     const csp = h.split('\n').find((l) => l.includes('Content-Security-Policy')) ?? '';
     const connect = /connect-src ([^;]+);/.exec(csp)?.[1] ?? '';
     expect(connect).toContain("'self'");
     // pdfjs consumers take the Blob object, so connect-src needs no blob:
     expect(connect).not.toContain('blob:');
-    expect(connect).toContain('https://generativelanguage.googleapis.com');
+    // Google Gemini was removed 2026-12-08. No commercial AI host is allowed.
+    expect(connect).not.toContain('googleapis');
     expect(connect).toContain('https://api.genai.mil');
     expect(connect).toContain('http://127.0.0.1:*');
     // No wildcard host and no plaintext-anywhere allowance.

@@ -40,8 +40,8 @@ describe('GunnyBot data notice and prompt', () => {
     expect(n).toContain('SSNs and DoD ID numbers');
     expect(n).toContain('not authorized for PHI or classified');
   });
-  it('keeps the stricter notice for Gemini', () => {
-    expect(dataNotice('gemini')).toContain('not authorized for CUI or PII');
+  it('keeps the stricter notice for an unrecognised provider', () => {
+    expect(dataNotice('gemini' as never)).toContain('not authorized for CUI, PII');
   });
   it('asks for plain text', () => {
     for (const t of ['qa', 'proofread', 'rewrite', 'draft'] as const) {

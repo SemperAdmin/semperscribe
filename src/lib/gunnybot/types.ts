@@ -5,7 +5,11 @@
 // vendor is not an acceptable egress destination on the DoD adoption
 // path. The adapter worked and was browser-direct. Do not re-add it
 // without a new ruling.
-export type GunnyProviderId = 'gemini' | 'genaimil' | 'openai' | 'azure';
+// GenAI.mil is the only provider. Google Gemini was removed 2026-12-08: it
+// was called browser-direct on a commercial host, which a DoD review cannot
+// accept. Values persisted by older builds resolve through
+// resolveProviderId in providers.ts.
+export type GunnyProviderId = 'genaimil';
 
 export type GunnyTask = 'proofread' | 'draft' | 'rewrite' | 'qa';
 
@@ -32,12 +36,12 @@ export interface GunnyRequest {
   messages: GunnyMessage[];
   maxOutputTokens: number;
   // Optional user-supplied proxy base URL for providers blocked on
-  // direct browser CORS (OpenAI, Azure per the Phase 0 verdict).
+  // direct browser CORS. GenAI.mil always goes through the loopback proxy.
   proxyBaseUrl?: string;
   // Ask the provider to skip server-side reasoning for this call.
   //
   // Reasoning tokens bill against maxOutputTokens before any visible text.
-  // On gemini-2.5-flash, measured usage swung between 17 and 209 tokens on
+  // On a reasoning model, measured usage swung between 17 and 209 tokens on
   // the same model, so a small budget returns HTTP 200 with an empty body
   // and no text at all. Set this on short deterministic calls such as the
   // Test connection ping. Leave it off for real work, where reasoning

@@ -19,7 +19,7 @@ import type { FormData } from '@/types';
 
 beforeEach(() => {
   keyring.clearAllKeys();
-  useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-2.5-flash', keyPresent: false, panelOpen: false, messages: [] });
+  useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-3.8-flash-withtools', keyPresent: false, panelOpen: false, messages: [] });
 });
 
 afterEach(() => {
