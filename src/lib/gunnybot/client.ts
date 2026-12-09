@@ -1,6 +1,5 @@
 import type { GunnyRequest, GunnyStreamEvent } from './types';
 import { getAdapter, genaimilLane } from './providers';
-import { isEdmsMode, EDMS_ALLOWED_PROVIDER } from '@/lib/edms-mode';
 import { getProxyUrl, isRemoteProxyUrl, classifyProxyUrl, defaultLoopbackProxyUrl } from './proxy-config';
 
 export interface StreamHandlers {
@@ -23,32 +22,14 @@ export async function streamChat(req: GunnyRequest, handlers: StreamHandlers): P
     handlers.onEvent(event);
   };
 
-  // EDMS egress restriction.
-  //
-  // While EDMS mode is active the draft is bound for a DoD IL5 records
-  // system. Egress is restricted to GenAI.mil. The check lives HERE, not
-  // in GunnyBotSettings, because this function is the only place
-  // GunnyBot calls fetch. Every caller passes through it: draft,
-  // rewrite, proofread, QA, and the Test connection probe. A default in
-  // the settings UI is a preference, not a control.
-  //
-  // Fail closed. An unrecognised provider is blocked, not allowed.
-  if (isEdmsMode() && req.provider !== EDMS_ALLOWED_PROVIDER) {
-    emit({
-      kind: 'error',
-      message:
-        'Blocked. This draft is bound for an EDMS request, so GunnyBot is restricted to ' +
-        'GenAI.mil. Switch the provider to GenAI.mil in Settings, or draft outside EDMS ' +
-        'in a new tab.',
-    });
-    return;
-  }
-
+  // GenAI.mil is the only provider in the registry, so EDMS mode needs no
+  // separate provider gate: an unrecognised provider has no adapter and is
+  // refused below, before any network call. Fail closed.
   const adapter = getAdapter(req.provider);
   if (adapter === null) {
     emit({
       kind: 'error',
-      message: 'Provider ' + req.provider + ' has no browser-direct adapter. Configure a proxy first.',
+      message: 'Provider ' + req.provider + ' is not available. GunnyBot supports GenAI.mil only.',
     });
     return;
   }
@@ -247,7 +228,7 @@ export async function streamChat(req: GunnyRequest, handlers: StreamHandlers): P
 
 /**
  * Turns a 2xx response carrying nothing usable into a message naming what
- * came back. Measured case: gemini-2.5-flash with maxOutputTokens 16
+ * came back. Measured case: a reasoning model with maxOutputTokens 16
  * returns HTTP 200, content-type text/event-stream, and a zero-byte body
  * once reasoning tokens consume the whole allowance.
  */
@@ -324,7 +305,7 @@ function safeError(err: unknown, key: string): string {
 }
 
 // Turns a non-2xx response into a short reason plus the provider's own
-// message, with the key redacted. Google and OpenAI-compatible error
+// message, with the key redacted. OpenAI-compatible error
 // bodies both nest a message under `error`.
 //
 // The SemperScribe local host (host/main.go) writes its own errors as

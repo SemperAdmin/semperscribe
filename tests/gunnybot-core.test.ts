@@ -1,16 +1,15 @@
 /**
  * GunnyBot Phase 1 logic core (docs/GUNNYBOT_PLAN.md, docs/GUNNYBOT_PHASE0_CORS.md).
  *
- * Covers the shippable provider adapters (Gemini CONDITIONAL per Phase 0,
- * GenAI.mil non-streaming), the fetch-streaming client, the session-only
- * keyring, and the pre-send redaction gate. No network: fetch and the
- * response stream are mocked.
+ * Covers the provider adapter (GenAI.mil, non-streaming, through the
+ * loopback proxy), the client, the session-only keyring, and the pre-send
+ * redaction gate. No network: fetch is mocked.
  *
- * Anthropic was removed 2026-08-10 on a policy ruling. Gemini is now the
- * streaming fixture everywhere the Anthropic adapter used to be one.
+ * Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on
+ * policy rulings. GenAI.mil is the only provider.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { geminiAdapter, genaimilAdapter, getAdapter, genaimilLane } from '@/lib/gunnybot/providers';
+import { genaimilAdapter, getAdapter, genaimilLane, resolveProviderId, PROVIDER_REGISTRY } from '@/lib/gunnybot/providers';
 import { useGunnyStore } from '@/store/gunnyStore';
 import { streamChat } from '@/lib/gunnybot/client';
 import * as keyring from '@/lib/gunnybot/keyring';
@@ -35,24 +34,30 @@ function sseStream(full: string, size = 7): ReadableStream<Uint8Array> {
   });
 }
 
-const TEST_KEY = 'AIzaTESTKEY0123456789ABCDEFGHIJ';
+const TEST_KEY = 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV';
 
 const baseReq: GunnyRequest = {
-  provider: 'gemini',
-  model: 'gemini-2.5-flash',
+  provider: 'genaimil',
+  model: 'gemini-3.8-flash-withtools',
   apiKey: TEST_KEY,
   messages: [
     { role: 'system', content: 'SYS' },
     { role: 'user', content: 'hi' },
   ],
   maxOutputTokens: 256,
+  proxyBaseUrl: 'http://127.0.0.1:8443',
 };
 
-const GEMINI_SSE = [
-  'data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Hello"}]}}]}\n\n',
-  'data: {"candidates":[{"content":{"role":"model","parts":[{"text":" world"}]}}]}\n\n',
-  'data: {"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}]}\n\n',
-].join('');
+const OK_JSON = JSON.stringify({ choices: [{ message: { content: 'Hello world' }, finish_reason: 'stop' }] });
+
+function jsonResponse(text: string) {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-type': 'application/json' }),
+    text: async () => text,
+  };
+}
 
 // vitest's jsdom environment exposes its JSDOM instance as a global, and
 // reconfigure is the only way to move the page origin. The default origin,
@@ -78,61 +83,14 @@ afterEach(() => {
 });
 
 describe('gunnybot adapters: buildRequest', () => {
-  it('honors a proxy base URL for Gemini', () => {
-    const http = geminiAdapter.buildRequest({ ...baseReq, proxyBaseUrl: 'https://proxy.example' });
-    expect(http.url).toBe(
-      'https://proxy.example/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse',
-    );
-  });
-
-  it('builds the Gemini SSE request, key in the query, only content-type header, assistant mapped to model', () => {
-    const http = geminiAdapter.buildRequest({
-      provider: 'gemini',
-      model: 'gemini-2.5-flash',
-      apiKey: 'AIzaTESTKEY0123456789ABCDEFGHIJ',
-      messages: [
-        { role: 'system', content: 'SYS' },
-        { role: 'assistant', content: 'prior' },
-        { role: 'user', content: 'hi' },
-      ],
-      maxOutputTokens: 256,
-    });
-    const body = JSON.parse(http.body);
-    expect(http.url).toContain(':streamGenerateContent?alt=sse');
-    expect(http.url).not.toContain('AIzaTESTKEY0123456789ABCDEFGHIJ');
-    expect(Object.keys(http.headers)).toEqual(['content-type', 'x-goog-api-key']);
-    expect(http.headers['x-goog-api-key']).toBe('AIzaTESTKEY0123456789ABCDEFGHIJ');
-    expect(body.contents[0].role).toBe('model');
-    // parts is a repeated field. The live endpoint coerces a single object
-    // too (verified 2026-07-30), but the array is the documented form.
-    expect(body.systemInstruction.parts).toEqual([{ text: 'SYS' }]);
-    expect(body.generationConfig.maxOutputTokens).toBe(256);
-    // Reasoning stays on unless a caller opts out.
-    expect(body.generationConfig.thinkingConfig).toBeUndefined();
-  });
-
-  it('disables Gemini reasoning only when the caller asks', () => {
-    const off = JSON.parse(
-      geminiAdapter.buildRequest({
-        provider: 'gemini',
-        model: 'gemini-2.5-flash',
-        apiKey: 'AIzaTESTKEY0123456789ABCDEFGHIJ',
-        messages: [{ role: 'user', content: 'hi' }],
-        maxOutputTokens: 256,
-        disableReasoning: true,
-      }).body,
-    );
-    // Measured 2026-07-30: gemini-2.5-flash spent 13 of a 16-token budget
-    // on reasoning and returned HTTP 200 with a zero-byte body.
-    expect(off.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
-    expect(off.generationConfig.maxOutputTokens).toBe(256);
+  it('honors a proxy base URL for GenAI.mil', () => {
+    const http = genaimilAdapter.buildRequest({ ...baseReq, proxyBaseUrl: 'http://127.0.0.1:8443' });
+    expect(http.url).toBe('http://127.0.0.1:8443/v1/chat/completions');
   });
 });
 
 describe('gunnybot adapters: validateKeyShape and parseStreamChunk', () => {
   it('validates key shapes', () => {
-    expect(geminiAdapter.validateKeyShape('AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ012345')).toBe(true);
-    expect(geminiAdapter.validateKeyShape('nope')).toBe(false);
     expect(genaimilAdapter.validateKeyShape('STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV')).toBe(true);
     expect(genaimilAdapter.validateKeyShape('short')).toBe(false);
   });
@@ -154,57 +112,50 @@ describe('gunnybot adapters: validateKeyShape and parseStreamChunk', () => {
     expect(genaimilAdapter.validateKeyShape('STARK_' + 'a'.repeat(20) + ' ' + 'a'.repeat(20))).toBe(false);
   });
 
-  it('accepts a non-AIza Google key and still rejects a wrong-provider key', () => {
-    // A working key measured 2026-07-30 was 53 chars with no AIza prefix.
-    // The old prefix rule warned on a valid key.
-    const modern = 'x'.repeat(53);
-    expect(geminiAdapter.validateKeyShape(modern)).toBe(true);
-    expect(geminiAdapter.validateKeyShape('sk-ant-' + 'a'.repeat(40))).toBe(false);
-    expect(geminiAdapter.validateKeyShape('short')).toBe(false);
-  });
-
-  it('ignores a frame carrying no candidate', () => {
-    expect(geminiAdapter.parseStreamChunk('{"type":"ping"}')).toEqual([]);
-    expect(geminiAdapter.parseStreamChunk('[DONE]')).toEqual([]);
-    expect(geminiAdapter.parseStreamChunk('not json')).toEqual([]);
-  });
-
-  it('parses Gemini candidate text and finishReason', () => {
-    expect(geminiAdapter.parseStreamChunk('{"candidates":[{"content":{"parts":[{"text":"Hi"}]}}]}')).toEqual([
-      { kind: 'token', text: 'Hi' },
-    ]);
-    const withFin = geminiAdapter.parseStreamChunk('{"candidates":[{"content":{"parts":[{"text":"x"}]},"finishReason":"STOP"}]}');
-    expect(withFin[withFin.length - 1]).toEqual({ kind: 'done', stopReason: 'STOP' });
+  it('ignores a frame carrying no choice', () => {
+    expect(genaimilAdapter.parseStreamChunk('{"type":"ping"}')).toEqual([]);
+    expect(genaimilAdapter.parseStreamChunk('[DONE]')).toEqual([]);
+    expect(genaimilAdapter.parseStreamChunk('not json')).toEqual([]);
   });
 });
 
 describe('gunnybot registry', () => {
-  it('exposes Gemini and GenAI.mil, leaves OpenAI and Azure null', () => {
-    expect(getAdapter('gemini')).toBe(geminiAdapter);
+  it('offers GenAI.mil as the only provider', () => {
+    expect(Object.keys(PROVIDER_REGISTRY)).toEqual(['genaimil']);
     expect(getAdapter('genaimil')).toBe(genaimilAdapter);
-    expect(getAdapter('openai')).toBeNull();
-    expect(getAdapter('azure')).toBeNull();
+    // Removed and never-shipped providers have no adapter.
+    for (const id of ['gemini', 'anthropic', 'openai', 'azure', '', '__proto__', 'constructor']) {
+      expect(getAdapter(id)).toBeNull();
+    }
+  });
+
+  it('resolves a legacy stored provider choice to GenAI.mil without throwing', () => {
+    for (const legacy of ['gemini', 'anthropic', 'openai', 'azure', 'genaimil', '', null, undefined, 42, {}]) {
+      expect(resolveProviderId(legacy)).toBe('genaimil');
+    }
+  });
+
+  it('keeps the store on GenAI.mil when a legacy value is set through the setter', () => {
+    useGunnyStore.getState().setProvider('gemini' as never);
+    expect(useGunnyStore.getState().provider).toBe('genaimil');
+    expect(getAdapter(useGunnyStore.getState().provider)).toBe(genaimilAdapter);
+  });
+
+  it('never points any adapter at a commercial host', () => {
+    const http = genaimilAdapter.buildRequest({ ...baseReq, proxyBaseUrl: undefined });
+    expect(new URL(http.url).host).toBe('api.genai.mil');
   });
 });
 
-describe('gunnybot client: streaming', () => {
-  it('assembles tokens across chunk boundaries and emits one done', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'text/event-stream' }),
-        body: sseStream(GEMINI_SSE),
-        text: async () => '',
-      })),
-    );
+describe('gunnybot client: GenAI.mil responses', () => {
+  it('emits the answer text and one done', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(OK_JSON)));
     const events = await collect(baseReq);
     const text = events.filter(e => e.kind === 'token').map(e => (e as { text: string }).text).join('');
     const dones = events.filter(e => e.kind === 'done');
     expect(text).toBe('Hello world');
     expect(dones).toHaveLength(1);
-    expect((dones[0] as { stopReason: string | null }).stopReason).toBe('STOP');
+    expect((dones[0] as { stopReason: string | null }).stopReason).toBe('stop');
   });
 
   it('summarizes a non-ok response with a short reason and redacts the key', async () => {
@@ -214,7 +165,7 @@ describe('gunnybot client: streaming', () => {
         ok: false,
         status: 401,
         body: null,
-        text: async () => JSON.stringify({ error: { message: 'invalid key ' + TEST_KEY, status: 'UNAUTHENTICATED' } }),
+        text: async () => JSON.stringify({ error: { message: 'invalid key ' + TEST_KEY } }),
       })),
     );
     const events = await collect(baseReq);
@@ -226,28 +177,14 @@ describe('gunnybot client: streaming', () => {
     expect(err!.message).toContain('[redacted-key]');
   });
 
-  it('labels a Google 400 API_KEY_INVALID and a 429 quota clearly', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: false,
-        status: 400,
-        body: null,
-        text: async () =>
-          JSON.stringify({ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] } }),
-      })),
-    );
-    const e1 = (await collect(baseReq)).find(e => e.kind === 'error') as { message: string };
-    expect(e1.message).toContain('API key invalid or not authorized');
-    expect(e1.message).toContain('API key not valid');
-
+  it('labels a 429 quota clearly', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({
         ok: false,
         status: 429,
         body: null,
-        text: async () => JSON.stringify({ error: { code: 429, message: 'You exceeded your current quota.', status: 'RESOURCE_EXHAUSTED' } }),
+        text: async () => JSON.stringify({ error: { message: 'You exceeded your current quota.' } }),
       })),
     );
     const e2 = (await collect(baseReq)).find(e => e.kind === 'error') as { message: string };
@@ -268,84 +205,47 @@ describe('gunnybot client: streaming', () => {
     expect(events).toEqual([{ kind: 'done', stopReason: 'aborted' }]);
   });
 
-  it('errors clearly when the provider has no browser-direct adapter', async () => {
-    const events = await collect({ ...baseReq, provider: 'openai' });
+  it('refuses an unrecognised provider before any network call', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const events = await collect({ ...baseReq, provider: 'gemini' as never });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(events).toHaveLength(1);
+    expect(events[0].kind).toBe('error');
+    expect((events[0] as { message: string }).message).toContain('GenAI.mil');
+  });
+
+  // Regression: a reasoning model with a tiny token budget can return HTTP
+  // 200 with an empty body. This used to emit nothing at all, and the only
+  // symptom the user ever saw was the words "No response."
+  it('reports a 2xx response with an empty body', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse('')));
+    const events = await collect(baseReq);
     expect(events).toHaveLength(1);
     expect(events[0].kind).toBe('error');
   });
 
-  // Regression: gemini-2.5-flash with maxOutputTokens 16 returns HTTP 200,
-  // content-type text/event-stream, and a zero-byte body once reasoning
-  // consumes the allowance. This used to emit nothing at all, and the only
-  // symptom the user ever saw was the words "No response."
-  it('reports a 2xx response that streams zero bytes', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'text/event-stream' }),
-        body: sseStream(''),
-        text: async () => '',
-      })),
-    );
+  it('reports a 2xx response carrying no content', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse('{"choices":[]}')));
     const events = await collect(baseReq);
     expect(events).toHaveLength(1);
     const err = events[0] as { kind: string; message: string };
     expect(err.kind).toBe('error');
-    expect(err.message).toContain('HTTP 200');
-    expect(err.message).toContain('empty body');
-    expect(err.message).toContain('text/event-stream');
-    expect(err.message).toContain('reasoning');
-  });
-
-  it('reports a 2xx stream whose frames carry nothing usable', async () => {
-    // Well-formed SSE, but no delta the adapter recognizes.
-    const noise = 'event: ping\ndata: {"type":"ping"}\n\n';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'text/event-stream' }),
-        body: sseStream(noise),
-        text: async () => '',
-      })),
-    );
-    const events = await collect(baseReq);
-    expect(events).toHaveLength(1);
-    const err = events[0] as { kind: string; message: string };
-    expect(err.kind).toBe('error');
-    expect(err.message).toContain('no readable content');
-  });
-
-  it('stays silent about the guard when the stream is healthy', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers({ 'content-type': 'text/event-stream' }),
-        body: sseStream(GEMINI_SSE),
-        text: async () => '',
-      })),
-    );
-    const events = await collect(baseReq);
-    expect(events.some(e => e.kind === 'error')).toBe(false);
+    expect(err.message).toContain('no content');
   });
 });
 
 describe('gunnybot keyring: memory only', () => {
   it('never writes keys to sessionStorage or localStorage', () => {
     const storageSpy = vi.spyOn(Storage.prototype, 'setItem');
-    keyring.setKey('gemini', 'k1');
-    expect(keyring.getKey('gemini')).toBe('k1');
-    expect(keyring.hasKey('gemini')).toBe(true);
+    keyring.setKey('genaimil', 'k1');
+    expect(keyring.getKey('genaimil')).toBe('k1');
+    expect(keyring.hasKey('genaimil')).toBe(true);
     expect(storageSpy).not.toHaveBeenCalled();
-    expect(window.sessionStorage.getItem('gunnybot-key-gemini')).toBeNull();
-    expect(window.localStorage.getItem('gunnybot-key-gemini')).toBeNull();
-    keyring.clearKey('gemini');
-    expect(keyring.getKey('gemini')).toBeNull();
+    expect(window.sessionStorage.getItem('gunnybot-key-genaimil')).toBeNull();
+    expect(window.localStorage.getItem('gunnybot-key-genaimil')).toBeNull();
+    keyring.clearKey('genaimil');
+    expect(keyring.getKey('genaimil')).toBeNull();
     storageSpy.mockRestore();
   });
 
@@ -557,9 +457,8 @@ describe('gunnybot proxy requirement', () => {
     setPageUrl(JSDOM_DEFAULT_URL);
   });
 
-  it('marks GenAI.mil as needing a proxy and Gemini as not', () => {
+  it('marks GenAI.mil as needing a proxy', () => {
     expect(genaimilAdapter.browserDirect).toBe(false);
-    expect(geminiAdapter.browserDirect).toBe(true);
   });
 
   it('refuses to send to a proxy-required provider with no proxy set', async () => {
@@ -599,23 +498,6 @@ describe('gunnybot proxy requirement', () => {
     expect(events.some(e => e.kind === 'token')).toBe(true);
   });
 
-  it('leaves a browser-direct provider on its own host when a proxy is stored for another', async () => {
-    setProxyUrl('genaimil', 'http://127.0.0.1:8443');
-    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'text/event-stream' }),
-      body: null,
-    }));
-    vi.stubGlobal('fetch', fetchSpy);
-    await streamChat(
-      { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'AIzaTESTKEY0123456789', messages: [{ role: 'user', content: 'hi' }], maxOutputTokens: 64 },
-      { onEvent: () => {} },
-    );
-    expect(String(fetchSpy.mock.calls[0][0])).toContain('generativelanguage.googleapis.com');
-    expect(String(fetchSpy.mock.calls[0][0])).not.toContain('127.0.0.1');
-  });
-
   it('rejects a proxy URL that is not a usable http base', () => {
     expect(normalizeProxyUrl('')).toBeNull();
     expect(normalizeProxyUrl('127.0.0.1:8443')).toBeNull();
@@ -631,8 +513,7 @@ describe('gunnybot proxy requirement', () => {
 });
 
 // GenAI.mil catalog and default model (2026-11-28). The previous catalog
-// and the store default both named gemini-2.5-flash, which is not in the
-// STARK catalog, so a valid key failed on every first-run call.
+// and the store default both named a model that is not in the STARK catalog, so a valid key failed on every first-run call.
 describe('gunnybot GenAI.mil catalog and default model', () => {
   it('lists the STARK standard-lane default first and no dead model', () => {
     const models = getAdapter('genaimil')!.models;
@@ -727,12 +608,6 @@ describe('gunnybot GenAI.mil lane guard', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('does not apply to another provider using an assist-lane name', async () => {
-    const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, headers: new Headers(), body: null }));
-    vi.stubGlobal('fetch', fetchSpy);
-    await collect({ ...guardReq('gemini-3.8-flash', true), provider: 'gemini', proxyBaseUrl: undefined });
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-  });
 });
 
 // Change 6: when the SemperScribe local host serves the page, the proxy is
@@ -762,20 +637,11 @@ describe('gunnybot proxy derived from a loopback page origin', () => {
   // The host forwards to api.genai.mil only and passes Authorization
   // through. A derived proxy for any other provider hands its key to the
   // wrong service.
-  it('never derives a proxy for a provider other than GenAI.mil', async () => {
+  it('never derives a proxy for a provider other than GenAI.mil', () => {
     setPageUrl('http://127.0.0.1:51234/');
-    expect(defaultLoopbackProxyUrl('gemini')).toBeNull();
-    expect(defaultLoopbackProxyUrl('openai')).toBeNull();
-    expect(defaultLoopbackProxyUrl('azure')).toBeNull();
-    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
-      ok: true,
-      status: 200,
-      headers: new Headers({ 'content-type': 'text/event-stream' }),
-      body: null,
-    }));
-    vi.stubGlobal('fetch', fetchSpy);
-    await collect({ ...baseReq, messages: [{ role: 'user', content: 'hi' }] });
-    expect(String(fetchSpy.mock.calls[0][0])).toContain('generativelanguage.googleapis.com');
+    expect(defaultLoopbackProxyUrl('gemini' as never)).toBeNull();
+    expect(defaultLoopbackProxyUrl('openai' as never)).toBeNull();
+    expect(defaultLoopbackProxyUrl('azure' as never)).toBeNull();
   });
 
   it('sends through the derived proxy when nothing is stored', async () => {

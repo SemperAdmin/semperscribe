@@ -16,7 +16,7 @@ SemperScribe is a client-side single-page application that helps users draft, fo
 
 Two facts postdate version 1.0 of this document and change the assessment.
 
-**GunnyBot.** An optional AI assistant, off unless the user supplies an API key. When invoked it transmits selected correspondence text to a user-chosen provider: Google Gemini or GenAI.mil. Anthropic was removed 2026-08-10 on a policy ruling and is no longer reachable. This is the system's only runtime egress path and its only interconnection. Implementation in `src/lib/gunnybot/`, single `fetch` call site in `client.ts`.
+**GunnyBot.** An optional AI assistant, off unless the user supplies an API key. When invoked it transmits selected correspondence text to GenAI.mil, through a helper on the user's own machine (127.0.0.1). GenAI.mil is the only provider. Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on policy rulings, and neither is reachable. This is the system's only runtime egress path and its only interconnection. Implementation in `src/lib/gunnybot/`, single `fetch` call site in `client.ts`.
 
 **EDMS handoff mode.** The USMC EDMS Power App, hosted on a DoD IL5 tenant, launches SemperScribe with a scalar-only prefill in a URL fragment. The handoff is inbound and one-way. The drafted document returns to EDMS as a file the user uploads by hand. SemperScribe holds no credential for EDMS, makes no call to it, and gains no access to it. EDMS remains outside the authorization boundary, per Section 8.
 
@@ -28,7 +28,7 @@ Per FIPS PUB 199, "Standards for Security Categorization of Federal Information 
 |--------------------|------------------|---------------|
 | Confidentiality | Low | The system processes only user-entered text and stores none of it server-side. By design it does not collect PII or CUI. The GunnyBot egress path transmits user-selected text to a provider under the user's own key and credentials, on explicit action. That is a user-initiated disclosure to a third party the user selected, not a system-held aggregation, so it does not raise the confidentiality impact of this system. It is documented as an interconnection under SC-7 and as an accepted risk in Section 9. |
 | Integrity | Low | The system processes a document draft on behalf of the user. Unauthorized modification would result in a malformed draft, not corruption of an authoritative record. Federal records are created downstream when the user uses the output officially; that record handling is out of scope for this system. |
-| Availability | Low | The system is static and reproducible from source. Loss of availability of the GitHub Pages deployment would not prevent users from generating documents using a local clone or alternative deployment. |
+| Availability | Low | The system is static and reproducible from source. Loss of availability of one deployment (cloud.gov or GitHub Pages) would not prevent users from generating documents using a local clone or alternative deployment. |
 
 **Overall Categorization. Low.**
 
@@ -157,11 +157,11 @@ NIST SP 800-53 Rev 5 Low baseline control selection. The status column indicates
 | SC-1 Policy and Procedures | Compliant | Architecture is static SPA with no backend. |
 | SC-5 Denial of Service Protection | N/A | Static export, no compute to exhaust. |
 | SC-7 Boundary Protection | Partial | Boundary is the user's browser plus the static origin. One runtime egress path exists: GunnyBot to a user-selected provider, on explicit user action with a user-supplied key. Single enforcement point at `streamChat` in `lib/gunnybot/client.ts`. Under EDMS mode, commercial providers are blocked there and only GenAI.mil is reachable. The gate fails closed on an unrecognised provider. |
-| SC-7(5) Deny by Default | Compliant, EDMS mode only | Provider allowlist of one under EDMS mode. Anything not on it is refused before `fetch`. `tests/edms-egress-gate.test.ts`. |
-| SC-8 Transmission Confidentiality and Integrity | Compliant | All three provider endpoints are HTTPS. Inbound EDMS prefill rides the URL fragment, which browsers do not transmit to the server, so it does not appear in host access logs. |
+| SC-7(5) Deny by Default | Compliant, EDMS mode only | Provider allowlist of one, in EDMS mode or not. Anything not on it is refused before `fetch`. `tests/edms-egress-gate.test.ts`. |
+| SC-8 Transmission Confidentiality and Integrity | Compliant | The provider endpoint is HTTPS. Inbound EDMS prefill rides the URL fragment, which browsers do not transmit to the server, so it does not appear in host access logs. |
 | SC-18 Mobile Code | Compliant | Client-side JavaScript only, served from the static origin. No dynamic code loading at runtime. |
 | SC-28 Protection of Information at Rest | Partial | Drafts rest in browser `localStorage` and IndexedDB. Encrypted share links use AES-256-GCM (`lib/crypto-utils.ts`). EDMS mode state is `sessionStorage` and expires with the tab. Provider-side retention of text sent through GunnyBot is outside this system's control and is disclosed to the user before a key is saved. |
-| SC-13 Cryptographic Protection | Compliant | HTTPS only via GitHub Pages. No app-level crypto required. |
+| SC-13 Cryptographic Protection | Compliant | HTTPS only, via cloud.gov and GitHub Pages. No app-level crypto required. |
 | SC-23 Session Authenticity | N/A | No sessions. |
 
 ### System and Information Integrity (SI)
@@ -245,18 +245,18 @@ Text representation of the system boundary.
             |                                         |
             |                                         v
             |               +-----------------------------------------+
-            |               | User-selected AI provider (HTTPS)       |
-            |               |  generativelanguage.googleapis.com      |
-            |               |  api.genai.mil                          |
-            |               | OUTSIDE the boundary. Under EDMS mode,  |
-            |               | only api.genai.mil is reachable.        |
+            |               | GenAI.mil, the only AI provider (HTTPS) |
+            |               |  api.genai.mil, via a local helper on   |
+            |               |  127.0.0.1                              |
+            |               | OUTSIDE the boundary. GenAI.mil is the  |
+            |               | only provider.                          |
             |               +-----------------------------------------+
             |
             | HTTPS (same origin)
             |
 +-----------v------------------------------------------------+
-|              GitHub Pages CDN (https://semperadmin.         |
-|              github.io/semperscribe)                       |
+|  cloud.gov (semperscribe.app.cloud.gov) and GitHub Pages   |
+|  (https://semperadmin.github.io/semperscribe)              |
 |  Serves static HTML, JS, CSS, woff2 font files.            |
 |  No backend logic. No database. No API endpoint.           |
 +------------------------------------------------------------+
@@ -264,13 +264,13 @@ Text representation of the system boundary.
 
 Inbound, outside the boundary: the USMC EDMS Power App launches this application with a scalar-only `#edms=` fragment. One-way. The drafted document returns to EDMS as a file the user uploads by hand. No network path from this application to EDMS exists.
 
-Build-time only. The CI/CD pipeline contacts the npm registry, fonts.googleapis.com (via next/font/google self-host), and GitHub Actions infrastructure. None of these are contacted at runtime by users.
+Build-time only. The CI/CD pipeline contacts the npm registry, and GitHub Actions infrastructure. None of these are contacted at runtime by users.
 
 ## 8. Authorization Boundary Definition
 
 For the purpose of FIPS 199 and NIST SP 800-37 RMF, the authorization boundary is.
 
-- The static export bundle hosted on github.io.
+- The static export bundle hosted on cloud.gov and github.io.
 - The browser-side localStorage where user drafts persist.
 - The user's browser session.
 

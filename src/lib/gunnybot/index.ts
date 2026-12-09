@@ -12,7 +12,7 @@ export type {
   ProviderAdapter,
 } from './types';
 
-export { PROVIDER_REGISTRY, getAdapter, geminiAdapter, genaimilAdapter } from './providers';
+export { PROVIDER_REGISTRY, getAdapter, resolveProviderId, genaimilAdapter } from './providers';
 export { setKey, getKey, hasKey, clearKey, clearAllKeys } from './keyring';
 export {
   getProxyUrl,

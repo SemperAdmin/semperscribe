@@ -87,12 +87,6 @@ describe('GunnyBotSettings proxy control', () => {
     expect(test.disabled).toBe(false);
   });
 
-  it('shows no proxy section at all for a browser-direct provider', () => {
-    useGunnyStore.setState({ provider: 'gemini' });
-    render(<GunnyBotSettings />);
-    expect(screen.queryByText(/Provider proxy/i)).toBeNull();
-  });
-
   it('surfaces a planted remote proxy as refused and lets it be cleared', () => {
     // No current build writes a remote value. One planted by hand, or by a
     // build before the ruling, is shown with the refusal and a way out.
@@ -147,12 +141,12 @@ describe('GunnyBotSettings remote proxy refusal (P2-2)', () => {
 });
 
 describe('GunnyBotSettings in EDMS mode', () => {
-  it('locks the provider to GenAI.mil and reads its proxy on the first client render', async () => {
+  it('keeps the provider on GenAI.mil and reads its proxy on the first client render', async () => {
     const { setEdmsContext, clearEdmsContext, resetEdmsCacheForTests } = await import('@/lib/edms-mode');
     resetEdmsCacheForTests();
     setEdmsContext({ requestId: 'REQ-1', ruc: '12345', ssic: '1650', docType: 'basic' });
     setProxyUrl('genaimil', 'http://127.0.0.1:8443');
-    useGunnyStore.setState({ provider: 'gemini', model: 'gemini-2.5-flash', keyPresent: false });
+    useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-3.8-flash-withtools', keyPresent: false });
     try {
       render(<GunnyBotSettings />);
       expect(useGunnyStore.getState().provider).toBe('genaimil');

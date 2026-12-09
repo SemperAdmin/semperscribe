@@ -20,7 +20,7 @@ import { hasEgressAckHandler } from '@/lib/gunnybot/egress-gate';
 beforeEach(() => {
   keyring.clearAllKeys();
   window.sessionStorage.clear();
-  useGunnyStore.setState({ provider: 'gemini', keyPresent: false });
+  useGunnyStore.setState({ provider: 'genaimil', keyPresent: false });
 });
 
 afterEach(() => {
@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe('GunnyBotRuntime: key presence syncs with the keyring', () => {
   it('syncs keyPresent from the in-memory keyring on mount', async () => {
-    keyring.setKey('gemini', 'AIzaTESTKEY0123456789ABCDEFGHIJ');
+    keyring.setKey('genaimil', 'STARK_TESTKEY0123456789ABCDEFGHIJKLMNOPQRSTUV');
     expect(useGunnyStore.getState().keyPresent).toBe(false);
 
     render(<GunnyBotRuntime />);
@@ -51,18 +51,6 @@ describe('GunnyBotRuntime: key presence syncs with the keyring', () => {
     await waitFor(() => {
       expect(useGunnyStore.getState().keyPresent).toBe(false);
     });
-  });
-
-  it('re-syncs when the provider changes to one with no key', async () => {
-    keyring.setKey('gemini', 'AIzaTESTKEY0123456789ABCDEFGHIJ');
-    render(<GunnyBotRuntime />);
-    await waitFor(() => expect(useGunnyStore.getState().keyPresent).toBe(true));
-
-    // Switch to a provider with no key in storage. Gemini holds the only
-    // key here, so GenAI.mil is the keyless target now that Anthropic is
-    // gone.
-    useGunnyStore.setState({ provider: 'genaimil' });
-    await waitFor(() => expect(useGunnyStore.getState().keyPresent).toBe(false));
   });
 });
 

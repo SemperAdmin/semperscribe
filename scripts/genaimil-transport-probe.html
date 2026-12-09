@@ -97,8 +97,8 @@ async function probe(id, kind, url, init) {
 }
 
 const TESTS = [
-  { group:'controls', id:'C1', kind:'Control, reachable host. no-cors GET to generativelanguage.googleapis.com. Expect OPAQUE.',
-    run: () => probe('C1','', 'https://generativelanguage.googleapis.com/', { method:'GET', mode:'no-cors', cache:'no-store' }) },
+  { group:'controls', id:'C1', kind:'Control, reachable host. no-cors GET to example.com. Expect OPAQUE.',
+    run: () => probe('C1','', 'https://example.com/', { method:'GET', mode:'no-cors', cache:'no-store' }) },
   { group:'controls', id:'C2', kind:'Control, unroutable host. no-cors GET to an .invalid name. Expect REJECTED.',
     run: () => probe('C2','', 'https://probe-control-does-not-exist.invalid/', { method:'GET', mode:'no-cors', cache:'no-store' }) },
 

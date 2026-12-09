@@ -17,7 +17,7 @@ describe('clearAllLocalData', () => {
     await writeWorkingCopy({ formData: { documentType: 'basic' } } as never);
     localStorage.setItem('semperscribe-user-profile', '{"fullName":"X"}');
     localStorage.setItem('navalLetters', '[]');
-    localStorage.setItem('gunnybot.proxy.v1', '{"gemini":"http://127.0.0.1:1"}');
+    localStorage.setItem('gunnybot.proxy.v1', '{"genaimil":"http://127.0.0.1:1"}');
     sessionStorage.setItem('semperscribe.edms.v1', '{}');
     localStorage.setItem('unrelated', 'keep');
 

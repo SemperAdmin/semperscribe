@@ -21,10 +21,8 @@ import type { GunnyProviderId } from './types';
  * user to retype it after every reload. It lives in localStorage and
  * survives the tab. Nothing sensitive goes in here.
  *
- * WHY PER PROVIDER AND NOT GLOBAL. Both adapters read
- * GunnyRequest.proxyBaseUrl. Google Gemini is proven to work
- * browser-direct from the same network, so a single global value would
- * silently reroute a working provider through an unnecessary hop.
+ * The map is keyed by provider id. GenAI.mil is the only provider, and a
+ * stale entry for a removed provider is ignored.
  */
 
 const STORAGE_KEY = 'gunnybot.proxy.v1';
@@ -152,9 +150,7 @@ export function isRemoteProxyUrl(url: string): boolean {
  * the user sets a proxy by hand, exactly as before.
  *
  * GenAI.mil ONLY. The host forwards to api.genai.mil and nowhere else, and
- * it passes the Authorization header through. Deriving this URL for any
- * other provider would reroute a browser-direct provider such as Google
- * Gemini through the host and hand that provider's key to GenAI.mil.
+ * it passes the Authorization header through.
  *
  * This is deliberately NOT folded into getProxyUrl. Settings reads
  * getProxyUrl to decide whether the user saved a value, and a derived URL

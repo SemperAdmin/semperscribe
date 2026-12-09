@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description: 'SemperScribe Privacy and Security Notice. Non-official Proof of Concept disclosures.',
 };
 
-const LAST_REVIEWED = '2026-10-22';
-const DOC_VERSION = '1.3';
+const LAST_REVIEWED = '2026-12-08';
+const DOC_VERSION = '1.4';
 /** Inlined at build time from package.json via next.config.ts. */
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
 
@@ -49,8 +49,8 @@ export default function PrivacyAndSecurityNoticePage() {
           <ul className="list-disc list-inside space-y-1 pl-2">
             <li>The formatter transmits nothing. No document, and no part of one, reaches any system the operator controls.</li>
             <li>The application emits no telemetry, no analytics, and no usage beacons to any third-party host at runtime.</li>
-            <li>The formatter calls no backend, database, or external API at runtime. GunnyBot, when the user enables it, calls the user's chosen provider directly, per Section 5A.</li>
-            <li>The application sets no third-party cookies. The GunnyBot API key is held in session memory, not local storage, and clears when the tab closes.</li>
+            <li>The formatter calls no backend, database, or external API at runtime. GunnyBot, when the user enables it, sends to GenAI.mil through a helper on the user's own computer, per Section 5A.</li>
+            <li>The application sets no cookies, first-party or third-party. The GunnyBot API key is held in session memory, not local storage, and clears when the tab closes.</li>
           </ul>
           <p className="mt-2">
             Two claims left this list on 26 August 2026 because they were not true. It said the formatter does not <em>store</em> PII and does not <em>process</em> CUI. It does both, on the user&apos;s own machine: what the user enters is written to browser storage, and the application reads and formats it. What it does not do is send any of it anywhere. Section 3A states what persists and where.
@@ -84,21 +84,21 @@ export default function PrivacyAndSecurityNoticePage() {
             Classified material is never permitted. CUI is governed by the system, not by this application: DoDI 5200.48 paragraph 3.3.c requires CUI to be processed on a DoD information system at the moderate confidentiality level, and paragraph 3.10.b bars non-DoD information systems for official business involving CUI unless approved. Whether this application, served from a non-DoD host and run in a browser on your system, is permitted for CUI is your authorizing official's decision. Until your command has granted that approval, do not enter CUI. Personally Identifiable Information (PII) such as names and EDIPI, and Protected Health Information (PHI), may be entered at the user's discretion and risk: the formatter never transmits it, and every export is scanned for SSN and EDIPI patterns and PHI keyword clusters before the file is written (Section 5B). A name or an EDIPI is not CUI on its own. Whether a completed record about a real Marine, such as a NAVMC 10132, a NAVMC 118(11) entry, a NAVMC 10274 or a Counseling Worksheet, is CUI in the Privacy category of the DoD CUI Registry (marking PRVCY, authorities 5 USC 552a(b), OMB M-17-12, DoDI 5400.11) is determined by your command's CUI and Privacy Act guidance, not by this application, which serves every command and applies no marking of its own. Where your command treats such a record as CUI, the condition above on your system and your authorizing official's approval applies to it. Sample data and drafts about no real person are not CUI. The user bears sole responsibility for the content they enter, for any Privacy Act obligation it creates (Section 7), and for the use they make of generated output.
           </p>
           <p>
-            Two features move a document off the computer, and each warns where it is used rather than here. GunnyBot sends what the user submits to the provider the user configured, per Section 5A. A share link carries the whole document inside the link itself, so the document travels wherever the link travels.
+            Two features move a document off the computer, and each warns where it is used rather than here. GunnyBot sends what the user submits to GenAI.mil, per Section 5A. A share link carries the whole document inside the link itself, so the document travels wherever the link travels.
           </p>
         </section>
 
         <section>
           <h2 className="text-lg font-semibold mb-2">5. Outbound Network Calls</h2>
           <p>
-            At build time, the static export downloads webfont files via Next.js's font/google loader and bundles them with the output. At runtime, the browser fetches only assets served from the same origin as the application, with one exception: when the user enables GunnyBot, the browser also contacts the user's chosen LLM provider, per Section 5A. Reference: Phase 2 of <code>docs/COMPLIANCE_REMEDIATION_PLAN.md</code>.
+            The webfonts are local files bundled with the application, so no font is downloaded from Google or any other site, at build time or at runtime. At runtime, the browser fetches only assets served from the same origin as the application, with one exception: when the user enables GunnyBot, the browser also sends to the local helper on the user's own computer (127.0.0.1), which forwards to GenAI.mil, per Section 5A. Reference: Phase 2 of <code>docs/COMPLIANCE_REMEDIATION_PLAN.md</code>.
           </p>
         </section>
 
         <section>
           <h2 className="text-lg font-semibold mb-2">5A. The GunnyBot Assistant</h2>
           <p>
-            SemperScribe includes an optional AI assistant, GunnyBot, which stays off until the user supplies a personal LLM provider API key. When the user enables it and uses a GunnyBot feature (a format or policy question, a proofreading review, a paragraph rewrite, or a drafted paragraph), the text the user submits to it leaves the browser and goes directly to the user's chosen provider, Google or GenAI.mil, under the user's own key. The provider processes that text under the provider's own terms and privacy policy, outside SemperScribe's control.
+            SemperScribe includes an optional AI assistant, GunnyBot, which stays off until the user supplies a personal LLM provider API key. When the user enables it and uses a GunnyBot feature (a format or policy question, a proofreading review, a paragraph rewrite, or a drafted paragraph), the text the user submits to it leaves the browser and goes to GenAI.mil, under the user's own key. It does not go directly: GenAI.mil does not accept calls from a browser, so the text goes first to a helper the user runs on their own computer (127.0.0.1), which forwards it to api.genai.mil. The application refuses any helper address that is not on the local computer. GenAI.mil is the only provider. GenAI.mil processes that text under its own terms and privacy policy, outside SemperScribe's control.
           </p>
           <p className="mt-2">
             The API key is held in browser session memory only. It clears when the tab closes, is never written to disk, and is never sent to any SemperScribe-controlled host. GunnyBot output is advisory only. The user reviews and accepts any change, and nothing is written to the document automatically.
@@ -145,10 +145,10 @@ export default function PrivacyAndSecurityNoticePage() {
         <section>
           <h2 className="text-lg font-semibold mb-2">8. Security Posture</h2>
           <p>
-            The application is statically exported and hosted on GitHub Pages. It has no backend. There is no authentication, no session management, and no server-side state. Browser security is the user&apos;s first and last line of defense. For vulnerability reporting, see the SECURITY.md document at the repository root.
+            The application is statically exported and hosted on cloud.gov (semperscribe.app.cloud.gov) and on GitHub Pages. It has no backend. There is no authentication, no session management, and no server-side state. Browser security is the user&apos;s first and last line of defense. For vulnerability reporting, see the SECURITY.md document at the repository root.
           </p>
           <p className="mt-2">
-            Having no backend is not the same as nothing being logged. GitHub serves the pages and sees the request for each one, including the full address requested. Anything placed in a URL by this application therefore reaches a third party&apos;s logs. Share links are built so the document rides in the fragment after the <code>#</code>, which browsers do not send to the server, rather than in the query string, which they do. Links created before 26 August 2026 used the query string and their contents reached those logs.
+            Having no backend is not the same as nothing being logged. The hosting platforms (cloud.gov and GitHub) serve the pages and see the request for each one, including the full address requested. Anything placed in a URL by this application therefore reaches the hosting platforms&apos; logs. Share links are built so the document rides in the fragment after the <code>#</code>, which browsers do not send to the server, rather than in the query string, which they do. Links created before 26 August 2026 used the query string and their contents reached those logs.
           </p>
         </section>
 

@@ -2,9 +2,9 @@
 
 Auditor-facing privacy posture statement. Complements the user-facing Privacy and Security Notice at `src/app/privacy/page.tsx` (rendered at the `/privacy` route).
 
-- Last reviewed: 2026-11-10
-- Document version: 2.3
-- User-facing notice: https://semperadmin.github.io/semperscribe/privacy
+- Last reviewed: 2026-12-08
+- Document version: 2.4
+- User-facing notice: https://semperscribe.app.cloud.gov/privacy and https://semperadmin.github.io/semperscribe/privacy
 
 Version 2.0 corrects a material misstatement. Version 1.0 claimed zero outbound
 transmission of user data at runtime. That claim was true when written and became
@@ -25,18 +25,27 @@ Version 2.3 (2026-11-10) brings three statements outside section 7 in line
 with it. The control table, the Privacy Act statement, and the deletion right
 still said `localStorage` alone after version 2.1 corrected section 7.
 
+Version 2.4 (2026-12-08) corrects facts and removes a provider. Google Gemini is
+removed from GunnyBot, so GenAI.mil is the only provider and no commercial AI host
+is reachable from the browser (sections 1, 2, 8, 13). Hosting is stated as cloud.gov
+and GitHub Pages, where it said GitHub Pages alone (section 5). Fonts are bundled
+from local files, not downloaded from Google at build time (sections 2 and 8). The
+one cookie the code could set, a sidebar open/closed flag from an unused interface
+component, is removed, so section 7 stays true.
+
 ## 1. Statement of Facts
 
 SemperScribe processes only data the user enters or imports into the in-browser form. Document drafting, formatting, validation, and export all occur locally within the user's web browser. The application performs no server-side processing of user input and operates no backend.
 
-Outbound transmission of user data occurs in exactly one circumstance: GunnyBot, the optional AI assistant. GunnyBot is off unless the user supplies an API key. When the user invokes it, the text of the request, which includes correspondence content the user selected, is transmitted to the provider the user chose, under the user's own key.
+Outbound transmission of user data occurs in exactly one circumstance: GunnyBot, the optional AI assistant. GunnyBot is off unless the user supplies an API key. When the user invokes it, the text of the request, which includes correspondence content the user selected, is transmitted to GenAI.mil, under the user's own key. The browser does not call GenAI.mil directly: the request goes to a helper the user runs on their own machine (`127.0.0.1`), which forwards it to GenAI.mil. The application refuses any proxy that is not on the local machine.
 
-Providers are enumerated in `src/lib/gunnybot/providers.ts`.
+The provider is enumerated in `src/lib/gunnybot/providers.ts`.
 
 | Provider | Endpoint | Operator |
 |----------|----------|----------|
-| Google Gemini | `https://generativelanguage.googleapis.com` | Commercial |
-| GenAI.mil | `https://api.genai.mil` | DoD |
+| GenAI.mil | `https://api.genai.mil`, reached through the local helper on `127.0.0.1` | DoD |
+
+Google Gemini (`https://generativelanguage.googleapis.com`) was a listed provider, called directly from the browser, through 2026-12-07 and was removed from the code on 2026-12-08. No request to a Google AI host is reachable from any build after that date.
 
 Anthropic (`https://api.anthropic.com`) was a listed provider through 2026-08-09 and was removed from the code on 2026-08-10 on a policy ruling: a commercial US vendor is not an acceptable egress destination on the DoD adoption path. No `api.anthropic.com` request is reachable from any build after that date.
 
@@ -54,9 +63,10 @@ The privacy posture is enforced by architecture, not by policy alone.
 | No runtime telemetry | countapi.xyz beacons removed in P1-2 | commit `354c2a4` |
 | AI egress is opt-in | GunnyBot is inert without a user-supplied API key. Keys are session-only and never persisted | `lib/gunnybot/keyring.ts` |
 | AI egress is pre-screened | Structured-identifier scan before every send, routed through a consent gate that fails closed with no handler mounted | `lib/gunnybot/redaction.ts`, `lib/gunnybot/egress-gate.ts` |
-| AI egress is restricted under EDMS mode | Commercial providers blocked at the single `fetch` call site whenever the session is bound to an EDMS request | `lib/gunnybot/client.ts`, `lib/edms-mode.ts` |
+| AI egress is limited to GenAI.mil | The provider registry holds GenAI.mil alone. A provider the registry does not know is refused at the single `fetch` call site, in EDMS mode or not | `lib/gunnybot/providers.ts`, `lib/gunnybot/client.ts` |
+| AI egress goes through the local machine | The send path accepts only a loopback (`127.0.0.1`) proxy and refuses a remote one | `lib/gunnybot/proxy-config.ts`, `lib/gunnybot/client.ts` |
 | No EDMS or external storage | Supabase integration removed in P1-1 | commit `01237ec` |
-| No third-party CDN at runtime | Fonts via `next/font/google` build-time self-host, Font Awesome removed | commit `01463dd`, deletion of `dod-seal-base64.tsx` |
+| No third-party CDN at runtime | Fonts bundled from local files (`next/font/local`), Font Awesome removed | commit `01463dd`, deletion of `dod-seal-base64.tsx` |
 | No analytics or tracking | StatsDisplay deleted in P1-2 | commit `354c2a4` |
 | No external image fetches | placehold.co fetch replaced with local DOD seal | commit `02949fc` |
 | Local-only persistence | Browser storage only (IndexedDB, `localStorage`, `sessionStorage`), scoped to same-origin, plus an optional user-chosen backup folder (section 7) | `document-library.ts`, `useUserProfile.ts`, `storage-utils.ts`, `auto-backup.ts` |
@@ -73,7 +83,7 @@ What each GunnyBot path sends is fixed by `lib/gunnybot/context-builder.ts`: the
 | Category | Processed by SemperScribe? | Notes |
 |----------|-----------------------------|-------|
 | Personally Identifiable Information (PII) | Yes, at the user's discretion and risk. | Several document types ask for a Marine's EDIPI (NAVMC 10132, NAVMC 118(11), NAVMC 10274, Counseling Worksheet). The user decides what to enter, on a computer approved for it. The data is held in the browser only (section 7). Every path which writes a document out of the browser (PDF, DOCX, official form, batch ZIP, data package, AMHS message, NAVMC 10132 sheets, package merge, backup-folder copy) and every GunnyBot send first scans for the SSN and EDIPI digit patterns, exports also for clusters of medical keywords, and asks; by the owner's ruling nothing is blocked and nothing is rewritten. Text sent through GunnyBot leaves the browser for the chosen provider. |
-| Controlled Unclassified Information (CUI) | No, by design. | User responsibility not to enter. Reference DoDI 5200.48. GunnyBot performs no CUI detection of any kind. A user who enters CUI and invokes a commercial provider has transmitted CUI to a commercial service. |
+| Controlled Unclassified Information (CUI) | No, by design. | User responsibility not to enter. Reference DoDI 5200.48. GunnyBot performs no CUI detection of any kind. A user who enters CUI and invokes GunnyBot has sent it to GenAI.mil. |
 | Protected Health Information (PHI) | No. | Not applicable to USMC correspondence drafts. |
 | Classified information | No. | Public unclassified system. |
 | Government records (post-creation) | Output only, not stored | User responsibility per 44 USC 3301 and MCO 5210.11F. |
@@ -105,7 +115,7 @@ SemperScribe does not collect or maintain PII on behalf of the DON. None of para
 - Authority. N/A; no PII processed.
 - SORN coverage. N/A; no system of records.
 - Annual review. This document and the Privacy Notice are reviewed per the Refresh Cadence section in `docs/COMPLIANCE.md`.
-- Unauthorized access protection. Same-origin policy of the browser. HTTPS via GitHub Pages.
+- Unauthorized access protection. Same-origin policy of the browser. HTTPS via the hosting platforms, cloud.gov and GitHub Pages.
 - Safeguards. Browser-level controls plus the architectural decisions documented above.
 
 ## 6. MCO 5211.5 Mapping
@@ -129,9 +139,11 @@ Settings, Data, "Delete all local data" clears every store named above and reloa
 
 The application transfers no user data across a network boundary except through GunnyBot, and only on explicit user action with a user-supplied key.
 
-Where that data comes to rest is a property of the provider the user selected, not of this application. Google operates globally distributed infrastructure. Neither this application nor its maintainer controls or attests to the residency, retention, or training use of text a user sends to a commercial provider. Users with a data-residency obligation select GenAI.mil, or do not use GunnyBot.
+Where that data comes to rest is a property of GenAI.mil, not of this application. Neither this application nor its maintainer controls or attests to the residency, retention, or training use of text a user sends to it. Users with a data-residency obligation do not use GunnyBot.
 
-Build-time external touches (npm registry, Google Fonts API for the build-time download, GitHub Actions infrastructure) are developer-side and involve no user data.
+The application is served from two places, cloud.gov (`semperscribe.app.cloud.gov`) and GitHub Pages. Both serve the same static files, and each keeps standard web server access logs of page requests. Neither receives anything the user enters.
+
+Build-time external touches (npm registry, GitHub Actions infrastructure) are developer-side and involve no user data.
 
 ## 9. Data Retention
 
@@ -170,7 +182,7 @@ The design constraint driving that narrowness: a subject line on a naval letter 
 
 While EDMS mode is active, three controls apply, all enforced in code rather than by setting.
 
-1. GunnyBot egress is restricted to GenAI.mil. Enforced in `streamChat`, the single `fetch` call site, so every caller is covered: draft, rewrite, proofread, QA, and the connection probe. Unrecognised providers are blocked, not allowed.
+1. GunnyBot egress is restricted to GenAI.mil. It is the only provider the application has, and this holds in EDMS mode or not. `streamChat`, the single `fetch` call site, covers every caller: draft, rewrite, proofread, QA, and the connection probe. Unrecognised providers are blocked, not allowed.
 2. Share-link generation is suppressed. A share URL carries the whole letter, and mailing one out of an EDMS context routes a record around the records system.
 3. Exports take the EDMS filename convention so each artifact correlates to its originating request.
 
