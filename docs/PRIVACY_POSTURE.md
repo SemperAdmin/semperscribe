@@ -2,8 +2,8 @@
 
 Auditor-facing privacy posture statement. Complements the user-facing Privacy and Security Notice at `src/app/privacy/page.tsx` (rendered at the `/privacy` route).
 
-- Last reviewed: 2026-12-08
-- Document version: 2.4
+- Last reviewed: 2026-12-10
+- Document version: 2.5
 - User-facing notice: https://semperscribe.app.cloud.gov/privacy and https://semperadmin.github.io/semperscribe/privacy
 
 Version 2.0 corrects a material misstatement. Version 1.0 claimed zero outbound
@@ -33,15 +33,25 @@ from local files, not downloaded from Google at build time (sections 2 and 8). T
 one cookie the code could set, a sidebar open/closed flag from an unused interface
 component, is removed, so section 7 stays true.
 
+Version 2.5 (2026-12-10, POA&M 05) removes GunnyBot from every deployed build.
+GunnyBot stays in the source as a planned capability, but a build-time flag,
+`GENAI_ENABLED`, leaves it out of the bundle unless it is set to `true`, and
+no deployed build sets it. The deployed application therefore transmits no
+user data at runtime (sections 1, 2, 7, 8, 9). The cloud.gov Content Security
+Policy is narrowed to `connect-src 'self'`. On load the deployed application
+removes the assistant settings earlier builds stored. The GunnyBot controls in
+section 2 and the EDMS provider rule in section 13 now describe a
+`GENAI_ENABLED=true` build only.
+
 ## 1. Statement of Facts
 
 SemperScribe processes only data the user enters or imports into the in-browser form. Document drafting, formatting, validation, and export all occur locally within the user's web browser. The application performs no server-side processing of user input and operates no backend.
 
-Outbound transmission of user data occurs in exactly one circumstance: GunnyBot, the optional AI assistant. GunnyBot is off unless the user supplies an API key. When the user invokes it, the text of the request, which includes correspondence content the user selected, is transmitted to GenAI.mil, under the user's own key. The browser does not call GenAI.mil directly: the request goes to a helper the user runs on their own machine (`127.0.0.1`), which forwards it to GenAI.mil. The application refuses any proxy that is not on the local machine. The helper is not offered for download until the application has an approval to operate; the download is disabled in the application.
+**Deployed builds (cloud.gov and GitHub Pages) transmit no user data at runtime.** GunnyBot, the AI assistant, is a planned capability that is disabled and absent from every deployed build until the application is approved for official use (POA&M 05). `next.config.ts` aliases `@/genai` to a notice-only stub (`src/genai/disabled.tsx`) unless the build-time variable `GENAI_ENABLED` is the literal `true`, so no module under `src/lib/gunnybot/` or `src/components/gunnybot/` reaches the bundle. `scripts/check-genai-strings.mjs` fails CI and both deploy workflows if the GenAI.mil host, a loopback address or a helper port appears in the build output. The local helper is not offered for download.
 
-The provider is enumerated in `src/lib/gunnybot/providers.ts`.
+In a `GENAI_ENABLED=true` build, which is for development and evaluation only and is not deployed, GunnyBot sends what the user submits, which includes correspondence content the user selected, to GenAI.mil under the user's own key, through a helper the user runs on their own machine (`127.0.0.1`), which forwards it to GenAI.mil. That build refuses any proxy that is not on the local machine. The provider is enumerated in `src/lib/gunnybot/providers.ts`.
 
-| Provider | Endpoint | Operator |
+| Provider (GENAI_ENABLED=true builds only) | Endpoint | Operator |
 |----------|----------|----------|
 | GenAI.mil | `https://api.genai.mil`, reached through the local helper on `127.0.0.1` | DoD |
 
@@ -51,7 +61,7 @@ Anthropic (`https://api.anthropic.com`) was a listed provider through 2026-08-09
 
 No other runtime transmission exists. Telemetry, analytics, and third-party CDN fetches were removed in Phase 1 (commits 01237ec, 354c2a4) and have not returned.
 
-Version 1.0 of this document stated the application "emits zero outbound transmissions of user data at runtime." That statement predates GunnyBot and is withdrawn.
+Version 1.0 of this document stated the application "emits zero outbound transmissions of user data at runtime." That statement predated GunnyBot and was withdrawn in version 2.0. With GunnyBot out of the deployed builds (version 2.5) it is true again of every deployed build.
 
 ## 2. Architectural Privacy Controls
 
@@ -60,8 +70,11 @@ The privacy posture is enforced by architecture, not by policy alone.
 | Control | Mechanism | Evidence |
 |---------|-----------|----------|
 | No backend processing | Static export via Next.js `output: 'export'` | `next.config.ts` |
+| No AI assistant in deployed builds | `GENAI_ENABLED` unset aliases `@/genai` to a notice-only stub; the build output is scanned for GenAI strings in CI and before each deploy | `next.config.ts`, `src/genai/disabled.tsx`, `scripts/check-genai-strings.mjs` |
+| Connections limited to the site | cloud.gov CSP `connect-src 'self'` | `public/nginx/conf/includes/security-headers.conf` |
+| Assistant leftovers removed | On load, removes `gunnybot.*` localStorage keys (the saved proxy URL `gunnybot.proxy.v1`), `gunnybot-key-*` sessionStorage keys, and any `gunnybot*` key in IndexedDB `semperscribe`/`settings` | `src/lib/genai-storage-cleanup.ts` |
 | No runtime telemetry | countapi.xyz beacons removed in P1-2 | commit `354c2a4` |
-| AI egress is opt-in | GunnyBot is inert without a user-supplied API key. Keys are session-only and never persisted | `lib/gunnybot/keyring.ts` |
+| AI egress is opt-in (GENAI_ENABLED=true builds only, as are the next three rows) | GunnyBot is inert without a user-supplied API key. Keys are session-only and never persisted | `lib/gunnybot/keyring.ts` |
 | AI egress is pre-screened | Structured-identifier scan before every send, routed through a consent gate that fails closed with no handler mounted | `lib/gunnybot/redaction.ts`, `lib/gunnybot/egress-gate.ts` |
 | AI egress is limited to GenAI.mil | The provider registry holds GenAI.mil alone. A provider the registry does not know is refused at the single `fetch` call site, in EDMS mode or not | `lib/gunnybot/providers.ts`, `lib/gunnybot/client.ts` |
 | AI egress goes through the local machine | The send path accepts only a loopback (`127.0.0.1`) proxy and refuses a remote one | `lib/gunnybot/proxy-config.ts`, `lib/gunnybot/client.ts` |
@@ -72,7 +85,7 @@ The privacy posture is enforced by architecture, not by policy alone.
 | Local-only persistence | Browser storage only (IndexedDB, `localStorage`, `sessionStorage`), scoped to same-origin, plus an optional user-chosen backup folder (section 7) | `document-library.ts`, `useUserProfile.ts`, `storage-utils.ts`, `auto-backup.ts` |
 | Production console stripped | Diagnostic logs removed from production bundle | `next.config.ts` `compiler.removeConsole` |
 
-One code path in the active source contacts a third-party host at runtime, and only on explicit user action: `streamChat` in `lib/gunnybot/client.ts`. It is the sole `fetch` call in the GunnyBot subsystem, which makes it the single enforcement point for every egress control described here. No other runtime third-party contact exists.
+In a deployed build no code path contacts a third-party host at runtime. In a `GENAI_ENABLED=true` build one code path does, and only on explicit user action: `streamChat` in `lib/gunnybot/client.ts`. It is the sole `fetch` call in the GunnyBot subsystem, which makes it the single enforcement point for every egress control described here. No other runtime third-party contact exists.
 
 The scope of the pre-send scan is narrow by design and stated plainly here so no reader over-reads it. `redaction.ts` screens for two high-confidence structured identifiers, the SSN digit pattern and a bare 10-digit EDIPI. It does not screen for names, ranks, unit designators, duty status, subject lines, or free-text body content. Those pass to the chosen provider untouched. The PHI keyword list in `security-utils.ts` is deliberately not consulted, because bare-substring matching flagged ordinary correspondence vocabulary constantly. The control is a consent prompt, not a filter.
 
@@ -127,7 +140,7 @@ MCO 5211.5, USMC Privacy Program, dated 28 August 2024, paragraph 5b on PII prot
 The application keeps user data in three browser stores and, at the user's option, one folder on disk. All of it is scoped to the application's origin and this browser profile, and none of it is read by the maintainer.
 
 - `IndexedDB`, database `semperscribe`: the document library (object store `documents`, the full contents of every saved document), the settings store (the autosaved working copy of each open tab, and the handle of the backup folder when one is chosen), and the uploaded files store (`enclosureFiles`: enclosure PDFs, scanned forms and other files the user binds to a document).
-- `localStorage`: user profile defaults (signature line, unit, originator code), UI preferences (theme, font selection), the disclaimer acknowledgement, the autosave session marker, and the GunnyBot proxy address, which is workstation configuration and not a secret. The GunnyBot API key is held in memory only and is gone when the tab closes.
+- `localStorage`: user profile defaults (signature line, unit, originator code), UI preferences (theme, font selection), the disclaimer acknowledgement, the autosave session marker, and, in a `GENAI_ENABLED=true` build only, the GunnyBot proxy address. A deployed build stores no assistant setting and removes the proxy address an earlier build stored, on load. The GunnyBot API key was only ever held in memory.
 - `sessionStorage`, per tab: the EDMS handoff context (request number, RUC, SSIC, document type) while an EDMS draft is open.
 - The optional backup folder (File System Access API, Chromium browsers): on every library save the application writes the newest five snapshots of each document to a folder the user chose. The folder is on the user's disk, outside the browser's storage, and the application warns when the folder name suggests a sync client, because a synced folder does leave the machine. The backup copy runs the same pre-export scan as any other export, once per document per session.
 
@@ -137,9 +150,9 @@ Settings, Data, "Delete all local data" clears every store named above and reloa
 
 ## 8. Cross-Border Data Transfer
 
-The application transfers no user data across a network boundary except through GunnyBot, and only on explicit user action with a user-supplied key.
+A deployed build transfers no user data across a network boundary. A `GENAI_ENABLED=true` build (not deployed) does so only through GunnyBot, and only on explicit user action with a user-supplied key.
 
-Where that data comes to rest is a property of GenAI.mil, not of this application. Neither this application nor its maintainer controls or attests to the residency, retention, or training use of text a user sends to it. Users with a data-residency obligation do not use GunnyBot.
+For such a build, where that data comes to rest is a property of GenAI.mil, not of this application. Neither this application nor its maintainer controls or attests to the residency, retention, or training use of text a user sends to it. Users with a data-residency obligation do not use GunnyBot.
 
 The application is served from two places, cloud.gov (`semperscribe.app.cloud.gov`) and GitHub Pages. Both serve the same static files, and each keeps standard web server access logs of page requests. Neither receives anything the user enters.
 
@@ -153,7 +166,7 @@ The retention and disposition of the records a user produces belong to the user'
 
 The delete path is Settings, Data, "Delete all local data", which clears the document library, the uploaded files, the working copies, the profile and preferences, and the stored proxy address, then reloads. Clearing the form or starting a new case deletes the uploaded file bound to that document. Deleting a document from the library removes it and its bound files. None of these reach a copy the user has made outside the browser: exported PDFs, data packages, or the snapshots in the backup folder remain until the user deletes them.
 
-Text sent through GunnyBot is retained per the selected provider's own policy. The application has no visibility into, and no control over, that retention. This is disclosed in the GunnyBot settings panel before a key is saved.
+Deployed builds send nothing to GunnyBot. In a `GENAI_ENABLED=true` build, text sent through GunnyBot is retained per the selected provider's own policy. The application has no visibility into, and no control over, that retention. This is disclosed in the GunnyBot settings panel before a key is saved.
 
 ## 10. User Rights
 
@@ -182,7 +195,7 @@ The design constraint driving that narrowness: a subject line on a naval letter 
 
 While EDMS mode is active, three controls apply, all enforced in code rather than by setting.
 
-1. GunnyBot egress is restricted to GenAI.mil. It is the only provider the application has, and this holds in EDMS mode or not. `streamChat`, the single `fetch` call site, covers every caller: draft, rewrite, proofread, QA, and the connection probe. Unrecognised providers are blocked, not allowed.
+1. GunnyBot egress (`GENAI_ENABLED=true` builds only; deployed builds have none) is restricted to GenAI.mil. It is the only provider the application has, and this holds in EDMS mode or not. `streamChat`, the single `fetch` call site, covers every caller: draft, rewrite, proofread, QA, and the connection probe. Unrecognised providers are blocked, not allowed.
 2. Share-link generation is suppressed. A share URL carries the whole letter, and mailing one out of an EDMS context routes a record around the records system.
 3. Exports take the EDMS filename convention so each artifact correlates to its originating request.
 

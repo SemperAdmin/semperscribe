@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   description: 'SemperScribe Privacy and Security Notice. Non-official Proof of Concept disclosures.',
 };
 
-const LAST_REVIEWED = '2026-12-08';
-const DOC_VERSION = '1.5';
+const LAST_REVIEWED = '2026-12-10';
+const DOC_VERSION = '1.6';
 /** Inlined at build time from package.json via next.config.ts. */
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev';
 
@@ -37,20 +37,20 @@ export default function PrivacyAndSecurityNoticePage() {
         <section>
           <h2 className="text-lg font-semibold mb-2">2. What the Application Processes</h2>
           <p>
-            SemperScribe processes only the text that the user enters or imports into the in-browser form. All document formatting occurs locally within the browser, and the formatter performs no server-side processing of user input. The optional GunnyBot assistant is the sole exception, described in Section 5A.
+            SemperScribe processes only the text that the user enters or imports into the in-browser form. All document formatting occurs locally within the browser, and the application performs no server-side processing of user input. The planned GunnyBot assistant is not part of this application as deployed; see Section 5A.
           </p>
         </section>
 
         <section>
           <h2 className="text-lg font-semibold mb-2">3. What the Application Does Not Do</h2>
           <p className="mb-2">
-            The following statements describe the document formatter. The optional GunnyBot assistant is the single exception and is covered in Section 5A.
+            The following statements describe the application as deployed. The planned GunnyBot assistant is not built into it (Section 5A).
           </p>
           <ul className="list-disc list-inside space-y-1 pl-2">
             <li>The formatter transmits nothing. No document, and no part of one, reaches any system the operator controls.</li>
             <li>The application emits no telemetry, no analytics, and no usage beacons to any third-party host at runtime.</li>
-            <li>The formatter calls no backend, database, or external API at runtime. GunnyBot, when the user enables it, sends to GenAI.mil through a helper on the user's own computer, per Section 5A.</li>
-            <li>The application sets no cookies, first-party or third-party. The GunnyBot API key is held in session memory, not local storage, and clears when the tab closes.</li>
+            <li>The formatter calls no backend, database, or external API at runtime. No data leaves the browser for GenAI.mil or any other AI service.</li>
+            <li>The application sets no cookies, first-party or third-party.</li>
           </ul>
           <p className="mt-2">
             Two claims left this list on 26 August 2026 because they were not true. It said the formatter does not <em>store</em> PII and does not <em>process</em> CUI. It does both, on the user&apos;s own machine: what the user enters is written to browser storage, and the application reads and formats it. What it does not do is send any of it anywhere. Section 3A states what persists and where.
@@ -84,30 +84,27 @@ export default function PrivacyAndSecurityNoticePage() {
             Classified material is never permitted. CUI is governed by the system, not by this application: DoDI 5200.48 paragraph 3.3.c requires CUI to be processed on a DoD information system at the moderate confidentiality level, and paragraph 3.10.b bars non-DoD information systems for official business involving CUI unless approved. Whether this application, served from a non-DoD host and run in a browser on your system, is permitted for CUI is your authorizing official's decision. Until your command has granted that approval, do not enter CUI. Personally Identifiable Information (PII) such as names and EDIPI, and Protected Health Information (PHI), may be entered at the user's discretion and risk: the formatter never transmits it, and every export is scanned for SSN and EDIPI patterns and PHI keyword clusters before the file is written (Section 5B). A name or an EDIPI is not CUI on its own. Whether a completed record about a real Marine, such as a NAVMC 10132, a NAVMC 118(11) entry, a NAVMC 10274 or a Counseling Worksheet, is CUI in the Privacy category of the DoD CUI Registry (marking PRVCY, authorities 5 USC 552a(b), OMB M-17-12, DoDI 5400.11) is determined by your command's CUI and Privacy Act guidance, not by this application, which serves every command and applies no marking of its own. Where your command treats such a record as CUI, the condition above on your system and your authorizing official's approval applies to it. Sample data and drafts about no real person are not CUI. The user bears sole responsibility for the content they enter, for any Privacy Act obligation it creates (Section 7), and for the use they make of generated output.
           </p>
           <p>
-            Two features move a document off the computer, and each warns where it is used rather than here. GunnyBot sends what the user submits to GenAI.mil, per Section 5A. A share link carries the whole document inside the link itself, so the document travels wherever the link travels.
+            One feature can move a document off the computer, and it warns where it is used rather than here. A share link carries the whole document inside the link itself, so the document travels wherever the user sends the link.
           </p>
         </section>
 
         <section>
           <h2 className="text-lg font-semibold mb-2">5. Outbound Network Calls</h2>
           <p>
-            The webfonts are local files bundled with the application, so no font is downloaded from Google or any other site, at build time or at runtime. At runtime, the browser fetches only assets served from the same origin as the application, with one exception: when the user enables GunnyBot, the browser also sends to the local helper on the user's own computer (127.0.0.1), which forwards to GenAI.mil, per Section 5A. Reference: Phase 2 of <code>docs/COMPLIANCE_REMEDIATION_PLAN.md</code>.
+            The webfonts are local files bundled with the application, so no font is downloaded from Google or any other site, at build time or at runtime. At runtime, the browser fetches only assets served from the same origin as the application. The Content Security Policy on cloud.gov limits connections to that origin (<code>connect-src &apos;self&apos;</code>). Reference: Phase 2 of <code>docs/COMPLIANCE_REMEDIATION_PLAN.md</code>.
           </p>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold mb-2">5A. The GunnyBot Assistant</h2>
+          <h2 className="text-lg font-semibold mb-2">5A. The GunnyBot Assistant (Planned, Not Available)</h2>
           <p>
-            SemperScribe includes an optional AI assistant, GunnyBot, which stays off until the user supplies a personal LLM provider API key. When the user enables it and uses a GunnyBot feature (a format or policy question, a proofreading review, a paragraph rewrite, or a drafted paragraph), the text the user submits to it leaves the browser and goes to GenAI.mil, under the user's own key. It does not go directly: GenAI.mil does not accept calls from a browser, so the text goes first to a helper the user runs on their own computer (127.0.0.1), which forwards it to api.genai.mil. The application refuses any helper address that is not on the local computer. The helper is not offered for download until the application has an approval to operate, so GunnyBot cannot be set up from the application at present. GenAI.mil is the only provider. GenAI.mil processes that text under its own terms and privacy policy, outside SemperScribe's control.
+            GunnyBot is a planned AI assistant that would explain the user&apos;s work using GenAI.mil, the DoD-hosted service, through a small helper running on the user&apos;s own computer. It is disabled and absent from every deployed build of SemperScribe until the application is approved for official use. The deployed application contains no GunnyBot code, offers no helper download, accepts no API key, and sends no text to GenAI.mil or any other AI service. Settings, Assistant shows a notice saying so and nothing else.
           </p>
           <p className="mt-2">
-            The API key is held in browser session memory only. It clears when the tab closes, is never written to disk, and is never sent to any SemperScribe-controlled host. GunnyBot output is advisory only. The user reviews and accepts any change, and nothing is written to the document automatically.
+            On load, the application removes any GunnyBot setting an earlier version stored in this browser (a saved helper address in local storage, and any key copy in session storage).
           </p>
           <p className="mt-2">
-            Before any GunnyBot feature sends text, the application scans it in the browser for two high-confidence structured identifiers, the Social Security number digit pattern and the ten-digit EDIPI. A match opens a consent prompt naming the finding, and the send proceeds only if the user acknowledges it. This scan runs on all four GunnyBot paths and never leaves the browser. It is a narrow tripwire, not a certification: it does not detect CUI, PHI, classification markings, or any identifier outside those two patterns, and it produces occasional false matches on unrelated ten-digit numbers. GunnyBot applies no attestation prompt beyond this. The user remains solely responsible for not submitting CUI, PII, PHI, or classified text to GunnyBot.
-          </p>
-          <p className="mt-2">
-            The open document is not part of a GunnyBot question. The assistant panel sends only the text typed into it, and says so under its title. On a Counseling Worksheet no GunnyBot feature reads the worksheet: the paragraph drafting and rewrite controls exist only in the letter editor, and the proofreading review is closed on the worksheet, so the Marine's name, EDIPI, targets, duties and marks never leave the browser through GunnyBot.
+            If GunnyBot is approved and enabled in a future version, this notice will describe what it sends, where, and under what controls before that version is deployed.
           </p>
         </section>
 

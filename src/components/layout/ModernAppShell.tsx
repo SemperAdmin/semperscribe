@@ -226,10 +226,13 @@ export function ModernAppShell({
             user nothing persists gets them to close a tab on a shared
             workstation with a Marine's signed record still in the browser.
  
-            The two egress paths are deliberately NOT in this line. GunnyBot
-            warns in its own panel and settings, and the share dialog warns at
-            the point a link is made. A caveat crammed in here would be read
-            by nobody and would make this sentence hedge instead of state. */}
+            Checked again 2026-12-10 (POA&M 05). The default build carries
+            no GunnyBot (GENAI_ENABLED unset aliases it to a notice-only
+            stub), so it has no AI egress at all. The share dialog warns at
+            the point a link is made; a share link is built in the browser
+            and goes nowhere unless the user sends it. A caveat crammed in
+            here would be read by nobody and would make this sentence hedge
+            instead of state. */}
         <strong className="font-bold uppercase mr-2">Warning</strong>
         Non-official Proof of Concept with no CUI authorization of its own. No server and no transmission: your documents are saved in this browser on this computer and stay there until you clear them. Never enter classified information. Enter CUI only if your authorizing official has approved this application for it on your system. PII is at your discretion and risk and is scanned before export. Outputs constitute Federal records under 44 USC 3301 when used in official business. Route through your CDRM.
         <Link href="/privacy" className="ml-2 underline font-semibold hover:no-underline">Privacy and Security Notice</Link>

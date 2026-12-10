@@ -42,6 +42,15 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { isEdmsMode } from '@/lib/edms-mode';
 
+/**
+ * The proxy URL the local helper serves by default: its fixed port
+ * (HOST_DEFAULT_PORT, 8765, the same as DEFAULT_PORT in
+ * host-python/semperscribe_host.py) plus the /api prefix it forwards.
+ * Earlier builds showed port 8443 here, which no helper listens on (8443
+ * is an MCEN outbound proxy port the helper dials, not its own).
+ */
+export const HOST_PROXY_EXAMPLE = `${HOST_DEFAULT_ORIGIN}/api`;
+
 function hostOf(url: string): string {
   const c = classifyProxyUrl(url);
   return c.kind === 'invalid' ? url : c.host;
@@ -146,7 +155,7 @@ export function GunnyBotSettings() {
       toast({
         title: 'Proxy URL rejected',
         description:
-          'Give a full http or https base URL with no query string, for example http://127.0.0.1:8443',
+          'Give a full http or https base URL with no query string, for example ' + HOST_PROXY_EXAMPLE,
         variant: 'destructive',
       });
       return;
@@ -327,7 +336,7 @@ export function GunnyBotSettings() {
               aria-label="Proxy URL"
               value={proxyInput}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProxyInput(e.target.value)}
-              placeholder={proxySaved !== null ? 'Replace the proxy URL...' : 'http://127.0.0.1:8443'}
+              placeholder={proxySaved !== null ? 'Replace the proxy URL...' : HOST_PROXY_EXAMPLE}
               autoComplete="off"
               spellCheck={false}
               className="bg-background border-input font-mono text-xs"

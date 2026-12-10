@@ -29,7 +29,8 @@
     "bundle:report": "node scripts/bundle-report.mjs",
     "check:export": "node scripts/check-export.mjs",
     "companion": "tsx companion/server.ts",
-    "companion:mcp": "tsx companion/mcp.ts"
+    "companion:mcp": "tsx companion/mcp.ts",
+    "check:genai": "node scripts/check-genai-strings.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

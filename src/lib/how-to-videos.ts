@@ -34,6 +34,11 @@ export interface HowToVideo {
   documentTypes: readonly string[];
   /** Set only for the three hand-placed feature groups. */
   group?: FeatureGroup;
+  /**
+   * A video about GunnyBot. Listed only in a GENAI_ENABLED build: the
+   * default build carries no assistant, so it links no setup video for one.
+   */
+  genaiOnly?: boolean;
 }
 
 export const FEATURE_GROUP_LABELS: Record<FeatureGroup, string> = {
@@ -286,7 +291,13 @@ export const HOW_TO_VIDEOS: readonly HowToVideo[] = [
     summary: "What it is, the setup, the proxy for GenAI.mil, and where it shows up in the app.",
     documentTypes: [],
     group: 'power-tools',
+    genaiOnly: true,
   },];
+
+/** The catalog this build lists: GunnyBot videos drop out unless GenAI is built in. */
+export function availableVideos(genaiEnabled: boolean, videos: readonly HowToVideo[] = HOW_TO_VIDEOS): HowToVideo[] {
+  return videos.filter(v => genaiEnabled || !v.genaiOnly);
+}
 
 /** Every video whose `documentTypes` holds the type, in catalog order. */
 export function videosForType(typeId: string, videos: readonly HowToVideo[] = HOW_TO_VIDEOS): HowToVideo[] {

@@ -1,5 +1,7 @@
 # GunnyBot Implementation Plan
 
+> **STATUS, 2026-12-10 (POA&M 05).** GunnyBot is disabled and absent from every deployed build until the application is approved for official use. It is built in only when the build-time variable `GENAI_ENABLED` is the literal `true` (see README, "GunnyBot and the `GENAI_ENABLED` build flag"); otherwise `@/genai` resolves to a notice-only stub and no GunnyBot code ships. Google Gemini was also removed (2026-12-08), so GenAI.mil is the only provider in the source. The cloud.gov CSP is `connect-src 'self'`. This plan is kept as the decision record.
+
 > **SUPERSEDED IN PART, 2026-08-10.** Ruling 2 below ("multi-provider cloud. Anthropic, OpenAI, Google, Azure OpenAI") no longer holds. Anthropic was removed from the code on a policy ruling: a commercial US vendor is not an acceptable egress destination on the DoD adoption path. OpenAI and Azure were never implemented. The shipped provider set is Google Gemini and GenAI.mil. Everything else in this plan stands. This document is kept as the original decision record and is not rewritten.
 
 Status: PLAN ONLY. No source changes authorized by this document. Execution waits on your gate approvals per the SemperScribe workflow rules.

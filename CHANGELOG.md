@@ -9,6 +9,10 @@ matching GitHub release with this file's section as the notes.
 
 ### Security
 
+- GunnyBot is disabled and absent from every deployed build until the app is approved for official use (POA&M 05). A build-time flag, `GENAI_ENABLED`, builds it in only when set to `true`; otherwise `@/genai` resolves to a stub and no GenAI client code (proxy calls, key handling, the GenAI.mil and loopback addresses) reaches the bundle. Settings, Assistant shows a notice and nothing else; the header button, the Review and mobile menu items, the panel, and the draft, rewrite and review controls are gone, and the How-To library drops the GunnyBot video. On load the app removes the assistant settings earlier builds stored (localStorage `gunnybot.*`, sessionStorage `gunnybot-key-*`, any `gunnybot*` key in the IndexedDB settings store).
+- The cloud.gov Content Security Policy narrows `connect-src` to `'self'`. It no longer allows GenAI.mil or loopback addresses. The Python helper's own policy matches.
+- `scripts/check-genai-strings.mjs` (`npm run check:genai`) fails a build output that carries the GenAI.mil host, `127.0.0.1`, `localhost:87` or a helper port. It runs in CI on every pull request and in both deploy workflows right after the build.
+- The GunnyBot proxy URL example (enabled builds only) names the helper's real default address, port 8765 with `/api`. It showed port 8443, where no helper listens.
 - CI now builds, vets and vulnerability-scans the Go host in `host/`, for Linux and Windows, and CodeQL and Dependabot cover it. Until now no check looked at it.
 - The Go host moves to Go 1.26.10, `golang.org/x/net` 0.55.0 and `golang.org/x/text` 0.39.0. The first `govulncheck` runs found 26 reachable standard library vulnerabilities on Go 1.24 and one reachable `x/text` vulnerability in the Windows build.
 - The production `npm audit` gate fails on moderate advisories, not only high.

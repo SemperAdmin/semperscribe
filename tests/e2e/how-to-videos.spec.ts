@@ -4,7 +4,8 @@
  *
  * Covers: the contextual header row (endorsement, same-page
  * endorsement, NAVMC 10132), the library dialog from the Review menu
- * (11 groups in order, 32 anchors), the offline state, and a clean
+ * (11 groups in order, 32 anchors; 31 in the default build, which drops
+ * the GunnyBot video: POA&M 05), the offline state, and a clean
  * console (which includes CSP violations) for the whole run.
  * The sidebar-unchanged claim is proved by
  * `git diff --exit-code src/components/layout/Sidebar.tsx`, not here.
@@ -55,7 +56,9 @@ test.describe('how-to videos', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('library: 11 groups in order, 32 anchors; offline turns every row to text', async ({ page, context }) => {
+  test('library: 11 groups in order, every anchor; offline turns every row to text', async ({ page, context }) => {
+    // The GunnyBot video is listed only in a GENAI_ENABLED=true build.
+    const ANCHORS = process.env.GENAI_ENABLED === 'true' ? 32 : 31;
     const errors = collectErrors(page);
     await enterApp(page);
     await openFromSidebar(page, 'Standard Letter', 'Basic Letter');
@@ -67,14 +70,14 @@ test.describe('how-to videos', () => {
       'getting-started', 'standard-letter', 'memorandums', 'staffing-papers', 'external-executive',
       'directives', 'forms', 'counseling-worksheets', 'amhs', 'check-export-share', 'power-tools',
     ]);
-    await expect(dialog.locator('a[data-state="link"]')).toHaveCount(32);
-    await expect(dialog.locator('a[target="_blank"][rel="noopener noreferrer"]')).toHaveCount(32);
+    await expect(dialog.locator('a[data-state="link"]')).toHaveCount(ANCHORS);
+    await expect(dialog.locator('a[target="_blank"][rel="noopener noreferrer"]')).toHaveCount(ANCHORS);
 
     await context.setOffline(true);
     await expect(dialog.locator('a')).toHaveCount(0);
-    await expect(dialog.getByText('Needs a network connection')).toHaveCount(32);
+    await expect(dialog.getByText('Needs a network connection')).toHaveCount(ANCHORS);
     await context.setOffline(false);
-    await expect(dialog.locator('a[data-state="link"]')).toHaveCount(32);
+    await expect(dialog.locator('a[data-state="link"]')).toHaveCount(ANCHORS);
 
     expect(errors, errors.join('\n')).toEqual([]);
   });

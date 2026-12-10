@@ -52,6 +52,13 @@ jobs:
       - name: Build with Next.js
         run: npm run build
 
+      # POA&M 05: the deployed bundle carries no GenAI client code. The
+      # build above leaves GENAI_ENABLED unset, so GunnyBot is aliased to
+      # a notice-only stub; this fails the deploy if the GenAI.mil host,
+      # a loopback address or a helper port reached out/ anyway.
+      - name: No GenAI strings in the export
+        run: node scripts/check-genai-strings.mjs out
+
       # See scripts/check-export.mjs: a Windows build of Next 16.3.4
       # writes nested-route RSC prefetch payloads as directories
       # instead of files (measured 2026-09-09). This runner is Linux,

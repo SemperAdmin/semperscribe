@@ -72,6 +72,13 @@ jobs:
         env:
           DEPLOY_TARGET: cloudgov
 
+      # POA&M 05: the deployed bundle carries no GenAI client code. The
+      # build above leaves GENAI_ENABLED unset, so GunnyBot is aliased to
+      # a notice-only stub; this fails the deploy if the GenAI.mil host,
+      # a loopback address or a helper port reached out/ anyway.
+      - name: No GenAI strings in the export
+        run: node scripts/check-genai-strings.mjs out
+
       # Mirrors scripts/deploy-cloudgov.ps1 step 6: the export-layout
       # guard, then the same asset-path and headers-file checks that
       # step runs by hand.

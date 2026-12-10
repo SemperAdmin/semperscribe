@@ -1,5 +1,7 @@
 # GunnyBot Integration Handoff
 
+> **STATUS, 2026-12-10 (POA&M 05).** GunnyBot is disabled and absent from every deployed build until the application is approved for official use. It is built in only when the build-time variable `GENAI_ENABLED` is the literal `true` (see README, "GunnyBot and the `GENAI_ENABLED` build flag"); otherwise `@/genai` resolves to a notice-only stub and no GunnyBot code ships. Google Gemini was also removed (2026-12-08), so GenAI.mil is the only provider in the source. The cloud.gov CSP is `connect-src 'self'`. This plan is kept as the decision record.
+
 > **NOTE FOR IMPLEMENTERS, 2026-08-10.** SemperScribe removed the Anthropic adapter on a policy ruling specific to its DoD adoption path, not on any technical defect. The Anthropic code in this document still works and is still a valid reference shape for a non-OpenAI protocol. Keep it or drop it based on your own provider policy. SemperScribe's shipped set is Google Gemini and GenAI.mil. Also note that api.genai.mil answers the anonymous CORS preflight with HTTP 401, so it is unreachable from any browser client until the gateway is reconfigured.
 
 Audience: an implementing LLM/coding agent adding GunnyBot to another web app.

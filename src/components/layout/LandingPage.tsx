@@ -18,6 +18,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { DOCUMENT_TYPES } from '@/lib/schemas';
+import { GENAI_ENABLED } from '@/genai';
 
 interface LandingPageProps {
   /** Starts a document of the given type (same path as the sidebar). */
@@ -47,6 +48,24 @@ const QUICK_STARTS = [
   { type: 'amhs', icon: Radio, name: 'AMHS Message', blurb: 'GENADMIN with wrapping and DTG built in' },
 ];
 
+/**
+ * What the landing page says about the assistant. A default build
+ * (GENAI_ENABLED unset, every deployed build) carries no GunnyBot, so it
+ * says the assistant is not yet available, matching the notice in
+ * Settings > Assistant. Only a GENAI_ENABLED=true build names the opt-in.
+ */
+export function landingAssistantCopy(genaiEnabled: boolean): { chip: string; offline: string } {
+  return genaiEnabled
+    ? {
+        chip: 'On-device, AI assistant opt-in',
+        offline: 'Nothing leaves your machine unless you turn on the GunnyBot assistant.',
+      }
+    : {
+        chip: 'On-device, AI assistant not yet available',
+        offline: 'Nothing leaves your machine. The GunnyBot assistant is not yet available.',
+      };
+}
+
 const FEATURES = [
   {
     icon: BadgeCheck,
@@ -71,7 +90,7 @@ const FEATURES = [
   {
     icon: MonitorDown,
     title: 'Installs and works offline',
-    body: 'Install as a desktop app and keep working with zero connectivity - author, validate, and export in disconnected spaces. Nothing leaves your machine unless you turn on the GunnyBot assistant.',
+    body: `Install as a desktop app and keep working with zero connectivity - author, validate, and export in disconnected spaces. ${landingAssistantCopy(GENAI_ENABLED).offline}`,
   },
   {
     icon: Wand2,
@@ -108,10 +127,10 @@ export function LandingPage({ onSelectType, onLoadExample }: LandingPageProps) {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             {/* Handoff N-02 (22 Oct 26): "100% on-device - no server" was
-                false once GunnyBot has a key, since it sends typed text to
-                api.genai.mil. The chip states the default and names the
-                opt-in path; GunnyBot warns in its own panel before use. */}
-            {[`${DOCUMENT_TYPE_COUNT} document types`, 'SECNAV M-5216.5 aligned', 'Live compliance checks', 'On-device, AI assistant opt-in'].map((chip) => (
+                false once GunnyBot has a key. The chip states the default
+                and, per build, either names the opt-in path (GENAI_ENABLED)
+                or says the assistant is not yet available (POA&M 05). */}
+            {[`${DOCUMENT_TYPE_COUNT} document types`, 'SECNAV M-5216.5 aligned', 'Live compliance checks', landingAssistantCopy(GENAI_ENABLED).chip].map((chip) => (
               <span
                 key={chip}
                 className="rounded-full border border-secondary-foreground/20 bg-secondary-foreground/10 px-3 py-1 text-xs font-medium text-secondary-foreground/90"

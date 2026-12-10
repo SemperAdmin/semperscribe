@@ -1,4 +1,5 @@
 import type {NextConfig} from 'next';
+import path from 'path';
 import pkg from './package.json';
 
 // Polyfill Promise.withResolvers for Node.js < 22 (used by react-pdf/pdfjs-dist)
@@ -25,9 +26,23 @@ const isProd = process.env.NODE_ENV === 'production';
 const deployTarget = process.env.DEPLOY_TARGET ?? 'ghpages';
 const basePath = isProd && deployTarget !== 'cloudgov' ? '/semperscribe' : '';
 
+// GENAI_ENABLED (POA&M 05). GunnyBot, the GenAI.mil assistant, is built in
+// only when this is the literal string 'true'. Unset, or any other value,
+// is the default build: `@/genai` resolves to src/genai/disabled.tsx, a
+// stub that shows a notice in Settings and renders nothing else, so no
+// module under src/lib/gunnybot or src/components/gunnybot (proxy calls,
+// key handling, the GenAI.mil and loopback addresses) enters the bundle.
+// Build time only: there is no runtime, URL or storage switch. Every
+// deployed build leaves it unset; scripts/check-genai-strings.mjs fails
+// CI and both deploy workflows if GenAI strings reach out/.
+const genaiEnabled = process.env.GENAI_ENABLED === 'true';
+const GENAI_STUB = './src/genai/disabled.tsx';
+const genaiAlias: Record<string, string> = genaiEnabled ? {} : { '@/genai': GENAI_STUB };
+
 console.log(`[NextConfig] Environment: ${process.env.NODE_ENV}`);
 console.log(`[NextConfig] DeployTarget: '${deployTarget}'`);
 console.log(`[NextConfig] BasePath: '${basePath}'`);
+console.log(`[NextConfig] GENAI_ENABLED: ${genaiEnabled}`);
 
 const nextConfig: NextConfig = {
   // The running version, surfaced in the Privacy and Security Notice so
@@ -39,6 +54,21 @@ const nextConfig: NextConfig = {
     // .env.production value is superseded by this so the two can never
     // drift when DEPLOY_TARGET changes.
     NEXT_PUBLIC_BASE_PATH: basePath,
+  },
+  // Turbopack (the default for `next build` and `next dev`).
+  turbopack: {
+    resolveAlias: genaiAlias,
+  },
+  // Webpack, for `next build --webpack`. Same alias, exact match only.
+  webpack: (config) => {
+    if (!genaiEnabled) {
+      config.resolve = config.resolve ?? {};
+      config.resolve.alias = {
+        ...(config.resolve.alias as Record<string, string> | undefined),
+        '@/genai$': path.resolve(__dirname, GENAI_STUB),
+      };
+    }
+    return config;
   },
   basePath,
   assetPrefix: basePath ? `${basePath}/` : undefined,

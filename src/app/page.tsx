@@ -68,8 +68,8 @@ import {
 } from '@/lib/review-comments';
 import { DocumentLibraryDialog } from '@/components/DocumentLibraryDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
-import { GunnyBotPanel } from '@/components/gunnybot/GunnyBotPanel';
-import { GunnyBotRuntime } from '@/components/gunnybot/GunnyBotRuntime';
+// GunnyBot through @/genai only: a default build aliases it to a stub (next.config.ts).
+import { GunnyBotPanel, GunnyBotRuntime } from '@/genai';
 import { ExportScanGate } from '@/components/ExportScanGate';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useLivePreview } from '@/hooks/useLivePreview';
