@@ -20,7 +20,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) apt sources lack libreoffice-writer
     # Least privilege. Declared here rather than inherited, because when
     # deploy.yml calls this workflow the caller holds pages:write and
     # id-token:write, and nothing in this job needs either.
@@ -90,7 +90,7 @@ jobs:
     # Coverage floor. Thresholds live in vitest.config.ts, set just below
     # the measured baseline, so a PR which drops coverage fails here.
     # Separate job so a threshold miss reads as "coverage", not "tests".
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) apt sources lack libreoffice-writer
     permissions:
       contents: read
     steps:
