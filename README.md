@@ -12,7 +12,7 @@ Formats USMC correspondence and administrative documents to SECNAV M-5216.5 and 
 - Exports PDF, DOCX and AMHS plain text, generates batches from a CSV (mail merge), and saves or loads NLDP data packages and shareable links.
 - Imports an existing Word or PDF file, extracts its fields in the browser, and lets you review them before re-exporting in the correct format.
 - Keeps drafts in an on-device document library, with profile defaults and bundled templates.
-- Offers an optional AI assistant, GunnyBot, that is off until you add your own provider key.
+- GunnyBot, an AI assistant using GenAI.mil, is a planned capability. It is disabled and absent from every deployed build until the app is approved for official use; Settings, Assistant shows a notice saying so.
 
 Detail on each of these is in [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -22,12 +22,10 @@ Open the live site in a current browser. No account is needed. Choose a document
 
 ## Privacy and security
 
-- **Data flow.** Formatting, import, export and storage happen in your browser, and nothing you type is sent to a SemperScribe server (there is none). The one exception is GunnyBot, which sends data off the device only when you use it, and only after you enter a provider key:
-  - **GenAI.mil** (`api.genai.mil`) is the only provider. GenAI.mil does not accept direct browser calls, so GunnyBot sends to a helper you run on your own machine (`127.0.0.1`), which forwards to GenAI.mil, and refuses any proxy that is not on the local machine. The helper is not offered for download until the application has an approval to operate; the download is disabled in the application. The request is what you submit to GunnyBot: the question you type in the panel and the conversation so far; the paragraph you ask it to draft or rewrite; or, for a Review in the proofread checklist, the document type, subject line and paragraphs. Counseling Worksheets and TLA Packets are not sent. A scan prompts you before anything containing SSN or EDIPI patterns is sent.
-  - The key is held in memory only and is forgotten when the tab closes. Do not send classified material or PHI through GunnyBot.
-- Three other actions leave the browser only when you choose them: **Feedback** opens an external form in a new tab (it needs a .mil network), the signature return option can open your own mail program with a pre-filled message, and the browser's dictation feature, where available, may send audio to its vendor.
+- **Data flow.** Formatting, import, export and storage happen in your browser, and nothing you type is sent to a SemperScribe server (there is none). No data leaves the browser for GenAI.mil or any other AI service: GunnyBot, the planned assistant, is not built into the deployed site (see [GunnyBot and the `GENAI_ENABLED` build flag](#gunnybot-and-the-genai_enabled-build-flag)). On load the site removes any assistant setting an earlier version saved in the browser.
+- Three actions leave the browser only when you choose them: **Feedback** opens an external form in a new tab (it needs a .mil network), the signature return option can open your own mail program with a pre-filled message, and the browser's dictation feature, where available, may send audio to its vendor.
 - The document library is stored in the browser's IndexedDB, and the profile and settings in browser storage, on that device only. An optional backup folder is written only where you pick it. There are no analytics or cookies.
-- On cloud.gov the Content Security Policy limits connections to the site itself, GenAI.mil and local addresses, and blocks scripts, fonts and images from other sites. GitHub Pages cannot set response headers, so the policy applies to the cloud.gov deployment only.
+- On cloud.gov the Content Security Policy limits connections to the site itself (`connect-src 'self'`), and blocks scripts, fonts and images from other sites. GitHub Pages cannot set response headers, so the policy applies to the cloud.gov deployment only.
 - Before each export, the file content is scanned for SSN and EDIPI patterns and PHI keyword clusters, and you are asked to confirm. It does not certify a document free of sensitive content.
 - The local companion server (`npm run companion`) binds `127.0.0.1` with no authentication and is started only by an operator; it is not part of the website.
 - CUI markings on output are a reminder for the user. This site is not an authorized system for CUI or PII; do not enter such information unless your command has approved this use.
@@ -50,6 +48,21 @@ npm run build        # static export to out/
 ```
 
 The golden tests render DOCX files with LibreOffice (CI installs it); `npm run test:nogolden` skips them for a machine without it. The headless companion is described in [docs/COMPANION.md](docs/COMPANION.md).
+
+### GunnyBot and the `GENAI_ENABLED` build flag
+
+GunnyBot stays in the source (`src/lib/gunnybot/`, `src/components/gunnybot/`, and the local helper in `host-python/` and `host/`) as a planned capability. It is **off in every deployed build** (GitHub Pages and cloud.gov) until the app is approved for official use (POA&M 05).
+
+- The flag is read at build time only. Unset, or any value other than the literal `true`, is the default build: `next.config.ts` aliases `@/genai` to `src/genai/disabled.tsx`, a stub that shows a notice in Settings, Assistant and renders nothing else, so no GenAI client code (proxy calls, key handling, the GenAI.mil address, loopback addresses) enters the bundle. There is no runtime, URL or browser-storage switch.
+- To build with GunnyBot for local development or evaluation only:
+
+  ```bash
+  GENAI_ENABLED=true npm run build      # or: GENAI_ENABLED=true npm run dev
+  ```
+
+  The deployed Content Security Policy is `connect-src 'self'`, which still allows the helper-served page (same origin) but not a page on another origin talking to a helper.
+- `npm run check:genai` (`node scripts/check-genai-strings.mjs out`) scans a build output for the GenAI.mil host, loopback addresses and helper ports, and fails if any is present. CI runs it on every pull request, and both deploy workflows run it right after their build.
+- The helper is not offered for download from the site.
 
 ## Deployment
 

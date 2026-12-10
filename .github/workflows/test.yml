@@ -143,8 +143,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # GENAI_ENABLED is deliberately unset: this is the production bundle.
       - name: Build static export
         run: npm run build
+      # POA&M 05: fails the PR if GenAI client strings (the GenAI.mil
+      # host, a loopback address, a helper port) reach the export.
+      - name: No GenAI strings in the export
+        run: node scripts/check-genai-strings.mjs out
       - name: Bundle report
         run: npm run bundle:report
       - name: Smoke test

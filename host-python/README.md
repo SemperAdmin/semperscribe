@@ -1,5 +1,7 @@
 # SemperScribe local host, Python edition
 
+> **Distribution disabled (POA&M 05, 2026-12-10).** The helper is not offered for download until the application has an approval to operate. The deployed site carries no GunnyBot (it is built in only with `GENAI_ENABLED=true`), so the helper has nothing to serve it to. This source is kept for development and a future assessment. Its default port is 8765 (`DEFAULT_PORT`), and the proxy URL it serves is `http://127.0.0.1:8765/api`.
+
 One file, `semperscribe_host.py`. It uses only Python's standard library, so it needs nothing installed beyond Python 3.9 or later.
 
 It does the same job as the Go build in `host/`: it serves SemperScribe on `http://127.0.0.1:<port>` and forwards GunnyBot's calls to `https://api.genai.mil`. The page and the API share one address. That means the browser does no cross-site (CORS) check, and GunnyBot finds the proxy by itself.

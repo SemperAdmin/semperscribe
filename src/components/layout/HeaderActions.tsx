@@ -58,7 +58,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { SavedLetter } from '@/types';
 import { useTemplates, templateMatchesDocumentType, Template } from '@/hooks/useTemplates';
-import { useGunnyStore } from '@/store/gunnyStore';
+import { GENAI_ENABLED, useOpenGunnyBot } from '@/genai';
 import { savedLetterTitle } from '@/lib/draft-title';
 
 interface TemplateListProps {
@@ -248,7 +248,9 @@ export function HeaderActions({
 
   // GunnyBot opens from the store, the same wiring the header bot button used
   // before the regrouping. No prop and no ModernAppShell change needed.
-  const openGunnyBot = useGunnyStore((s) => s.setPanelOpen);
+  // A default build (GENAI_ENABLED unset) has no assistant: the stub behind
+  // @/genai returns a no-op and every GunnyBot item below is left out.
+  const openGunnyBot = useOpenGunnyBot();
 
   // Helper to merge classes for buttons
   const buttonClass = (baseClass: string) => cn(baseClass, className ? "text-secondary-foreground hover:text-primary hover:bg-white/10" : "text-muted-foreground hover:text-foreground");
@@ -334,8 +336,9 @@ export function HeaderActions({
     setIsTemplateOpen(false);
   };
 
-  // Review always offers GunnyBot Review; the document checks gate on their
-  // own handlers. hasOtherReview drives the divider above GunnyBot Review.
+  // Review offers GunnyBot Review in a GENAI_ENABLED build only; the document
+  // checks gate on their own handlers. hasOtherReview drives the divider
+  // above GunnyBot Review.
   const hasOtherReview = Boolean(onProofread || onCompliance || onCompare || onFindReplace || onGuide || onVideos);
 
   return (
@@ -584,8 +587,8 @@ export function HeaderActions({
 
       {/* Review Menu - the old "Actions" catch-all, narrowed to check-and-
           refine operations. Preview toggle, package, settings, and feedback
-          all moved out. GunnyBot Review always shows, so the menu always
-          renders. */}
+          all moved out. The menu always renders. GunnyBot Review shows only
+          in a GENAI_ENABLED build. */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -640,11 +643,13 @@ export function HeaderActions({
               How-To Videos
             </DropdownMenuItem>
           )}
-          {hasOtherReview && <DropdownMenuSeparator className="bg-border" />}
-          <DropdownMenuItem onClick={() => openGunnyBot(true)} className="cursor-pointer focus:bg-accent focus:text-accent-foreground">
-            <Bot className="w-4 h-4 mr-2" />
-            GunnyBot Review
-          </DropdownMenuItem>
+          {GENAI_ENABLED && hasOtherReview && <DropdownMenuSeparator className="bg-border" />}
+          {GENAI_ENABLED && (
+            <DropdownMenuItem onClick={() => openGunnyBot(true)} className="cursor-pointer focus:bg-accent focus:text-accent-foreground">
+              <Bot className="w-4 h-4 mr-2" />
+              GunnyBot Review
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -788,16 +793,18 @@ export function HeaderActions({
       )}
 
       {/* GunnyBot - opens the assistant panel from the store. */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className={buttonClass("h-8 w-8 max-sm:min-h-11 max-sm:min-w-11 hidden md:flex")}
-        onClick={() => openGunnyBot(true)}
-        title="GunnyBot assistant"
-        aria-label="Open GunnyBot assistant"
-      >
-        <Bot className="w-4 h-4" />
-      </Button>
+      {GENAI_ENABLED && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={buttonClass("h-8 w-8 max-sm:min-h-11 max-sm:min-w-11 hidden md:flex")}
+          onClick={() => openGunnyBot(true)}
+          title="GunnyBot assistant"
+          aria-label="Open GunnyBot assistant"
+        >
+          <Bot className="w-4 h-4" />
+        </Button>
+      )}
 
       {/* App - one Settings gear. Send Feedback lives here, out of the
           document menus. */}
@@ -853,10 +860,12 @@ export function HeaderActions({
               Preview
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onClick={() => openGunnyBot(true)} className="cursor-pointer focus:bg-accent focus:text-accent-foreground">
-            <Bot className="w-4 h-4 mr-2" />
-            GunnyBot Assistant
-          </DropdownMenuItem>
+          {GENAI_ENABLED && (
+            <DropdownMenuItem onClick={() => openGunnyBot(true)} className="cursor-pointer focus:bg-accent focus:text-accent-foreground">
+              <Bot className="w-4 h-4 mr-2" />
+              GunnyBot Assistant
+            </DropdownMenuItem>
+          )}
           {onSettings && (
             <>
               <DropdownMenuSeparator className="bg-border" />

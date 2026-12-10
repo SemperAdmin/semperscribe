@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Search, User, Paintbrush, FileText, Database, Trash2, ShieldAlert, AlertTriangle, Scale, MessageSquare, ExternalLink, Bot } from 'lucide-react';
 import { UserProfile } from '@/hooks/useUserProfile';
 import { PlatformSettings } from '@/components/PlatformSettings';
-import { GunnyBotSettings } from '@/components/gunnybot/GunnyBotSettings';
+import { GunnyBotSettings } from '@/genai';
 import { useUnits } from '@/hooks/useReferenceData';
 import { resetDisclaimer } from '@/lib/storage-utils';
 import { DISCLAIMERS } from '@/lib/security-utils';
@@ -459,7 +459,7 @@ export function SettingsDialog({
                 <div className="flex items-center justify-between rounded-md border border-destructive/40 p-3">
                   <div>
                     <p className="text-sm text-foreground">Delete all local data</p>
-                    <p className="text-xs text-muted-foreground">Saved drafts, the autosaved working copy, enclosure and form files, your profile, the GunnyBot proxy setting and the backup folder link. Use this before handing the computer to someone else.</p>
+                    <p className="text-xs text-muted-foreground">Saved drafts, the autosaved working copy, enclosure and form files, your profile and the backup folder link. Use this before handing the computer to someone else.</p>
                   </div>
                   <Button
                     variant="destructive"

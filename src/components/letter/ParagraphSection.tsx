@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import React, { useCallback, useState } from 'react';
-import { GunnyBotDraftControl } from '@/components/gunnybot/GunnyBotDraftControl';
+import { GunnyBotDraftControl } from '@/genai';
 
 interface ParagraphSectionProps {
   paragraphs: ParagraphData[];

@@ -30,8 +30,7 @@ import {
   CheckCategory,
   CheckStatus,
 } from '@/lib/proofread-checks';
-import { GunnyBotReviewSection } from '@/components/gunnybot/GunnyBotReviewSection';
-import { reviewUnavailableReason } from '@/lib/gunnybot/document-scope';
+import { GunnyBotReviewSection, reviewUnavailableReason } from '@/genai';
 
 interface ProofreadModalProps {
   open: boolean;

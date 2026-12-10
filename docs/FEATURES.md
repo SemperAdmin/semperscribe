@@ -38,7 +38,7 @@ Detail behind the summary in the [README](../README.md). The 33 document types a
 - **Formatting defaults.** Header type (USMC, DON or DLA), body font, header color, AMHS classification and precedence.
 - **Appearance.** Light, dark or system theme.
 - **Backup folder.** Optional automatic copy of every library save to a folder you pick, in browsers that support the directory picker (Chrome and Edge).
-- **Assistant.** GunnyBot provider and key. Off until you add a key. See the README's Privacy and security section for what it sends.
+- **Assistant.** A notice that GunnyBot, the planned GenAI.mil assistant, is not yet available. It is absent from deployed builds until the app is approved for official use; see the README's GunnyBot section for the `GENAI_ENABLED` build flag.
 
 ## Templates and drafts
 

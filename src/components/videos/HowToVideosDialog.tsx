@@ -8,7 +8,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Video } from 'lucide-react';
-import { libraryGroups } from '@/lib/how-to-videos';
+import { availableVideos, libraryGroups } from '@/lib/how-to-videos';
+import { GENAI_ENABLED } from '@/genai';
 import { VideoLink } from './VideoLink';
 
 interface HowToVideosDialogProps {
@@ -21,7 +22,7 @@ interface HowToVideosDialogProps {
  * GuidanceDialog. Groups in spec order, no search.
  */
 export function HowToVideosDialog({ open, onOpenChange }: HowToVideosDialogProps) {
-  const groups = libraryGroups();
+  const groups = libraryGroups(availableVideos(GENAI_ENABLED));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[680px] h-[70vh] flex flex-col bg-card border-border">

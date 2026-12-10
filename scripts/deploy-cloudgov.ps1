@@ -157,6 +157,9 @@ try {
 
   $env:DEPLOY_TARGET = 'cloudgov'
   $env:NODE_ENV = 'production'
+  # POA&M 05: every deployed build leaves GunnyBot out. A GENAI_ENABLED
+  # left set in this shell must not reach the build.
+  Remove-Item Env:GENAI_ENABLED -ErrorAction SilentlyContinue
   Write-Host '  DEPLOY_TARGET=cloudgov  (basePath resolves to empty)' -ForegroundColor Cyan
   npm run build
   if ($LASTEXITCODE -ne 0) { Fail 'Build failed.' }
@@ -182,6 +185,11 @@ try {
   # cloud.gov 404s on them. See scripts/check-export.mjs.
   node scripts/check-export.mjs
   if ($LASTEXITCODE -ne 0) { Fail 'Export layout check failed. A Windows build of Next 16.3.4 writes nested-route RSC payloads as directories (measured 2026-09-09); cloud.gov 404s on them. Deploy from the "Deploy to cloud.gov" GitHub Actions workflow, which builds on Linux.' }
+
+  # POA&M 05: no GenAI client code (GenAI.mil host, loopback address,
+  # helper port) may reach a deployed bundle.
+  node scripts/check-genai-strings.mjs out
+  if ($LASTEXITCODE -ne 0) { Fail 'GenAI strings found in out/. GunnyBot must not ship until approved (POA&M 05). Build with GENAI_ENABLED unset.' }
 
   $count = (Get-ChildItem 'out' -Recurse -File).Count
   $mb    = [math]::Round(((Get-ChildItem 'out' -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)

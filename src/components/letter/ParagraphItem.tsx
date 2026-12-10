@@ -28,7 +28,7 @@ import type { LevelChange } from '@/hooks/useParagraphs';
 import { portionPrefix } from '@/lib/classification';
 import { ParagraphCommentButton } from '@/components/review/ParagraphCommentButton';
 import type { ReviewComment } from '@/lib/review-comments';
-import { GunnyBotRewriteControl } from '@/components/gunnybot/GunnyBotRewriteControl';
+import { GunnyBotRewriteControl } from '@/genai';
 
 interface ParagraphItemProps {
   paragraph: ParagraphData;

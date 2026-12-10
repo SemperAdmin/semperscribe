@@ -3,6 +3,10 @@
 > **Distribution disabled.** Until the application has an approval to operate,
 > no compiled host is offered for download: not from the site, not as a
 > release asset. This document describes the build for development only.
+>
+> **GunnyBot is not in the deployed site (POA&M 05, 2026-12-10).** Embed a
+> webroot built with `GENAI_ENABLED=true` (`GENAI_ENABLED=true npm run build`
+> with `DEPLOY_TARGET=cloudgov`), or the page the host serves has no GunnyBot.
 
 One Windows executable serves SemperScribe on loopback and forwards API
 calls to GenAI.mil. It removes the CORS problem rather than working
@@ -212,8 +216,9 @@ from cloud.gov." No cloud-hosted backend reaches this gateway.
 Build with Go 1.26.10 or newer. Older Go releases carry standard library vulnerabilities this code can reach, which the `Go host` CI job fails on.
 
 ```bat
-:: 1. Static export with no basePath.
+:: 1. Static export with no basePath, with GunnyBot built in.
 set DEPLOY_TARGET=cloudgov
+set GENAI_ENABLED=true
 npm run build
 
 :: 2. Stage it where the binary embeds from.

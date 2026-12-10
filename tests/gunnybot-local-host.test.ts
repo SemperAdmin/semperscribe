@@ -13,6 +13,7 @@ import {
   HOST_DEFAULT_PORT,
   HOST_DEFAULT_ORIGIN,
 } from '@/lib/gunnybot/local-host';
+import { HOST_PROXY_EXAMPLE } from '@/components/gunnybot/GunnyBotSettings';
 
 const root = process.cwd();
 
@@ -47,5 +48,12 @@ describe('GunnyBot local helper download is disabled', () => {
     expect(m).not.toBeNull();
     expect(Number(m![1])).toBe(HOST_DEFAULT_PORT);
     expect(HOST_DEFAULT_ORIGIN).toBe(`http://127.0.0.1:${HOST_DEFAULT_PORT}`);
+  });
+
+  it('shows the helper address, not 8443, as the proxy URL example', () => {
+    // 8443 was the example once; no helper listens there (it is an MCEN
+    // outbound proxy port the helper dials). The helper forwards /api.
+    expect(HOST_PROXY_EXAMPLE).toBe(`http://127.0.0.1:${HOST_DEFAULT_PORT}/api`);
+    expect(HOST_PROXY_EXAMPLE).not.toContain('8443');
   });
 });

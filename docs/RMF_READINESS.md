@@ -2,8 +2,8 @@
 
 Pre-draft of artifacts an RMF Security Control Assessor would request, prepared voluntarily ahead of any DoD sponsorship. This is not an authorization package and does not substitute for one.
 
-- Last reviewed: 2026-12-08
-- Document version: 2.0
+- Last reviewed: 2026-12-10
+- Document version: 2.1
 - System: SemperScribe Proof of Concept
 - Repo: https://github.com/SemperAdmin/semperscribe
 - Current ATO status: None. Not under RMF scope per DoDI 8510.01 paragraph 1.1.
@@ -16,7 +16,7 @@ SemperScribe is a client-side single-page application that helps users draft, fo
 
 Two facts postdate version 1.0 of this document and change the assessment.
 
-**GunnyBot.** An optional AI assistant, off unless the user supplies an API key. When invoked it transmits selected correspondence text to GenAI.mil, through a helper on the user's own machine (127.0.0.1). The helper download is disabled pending an approval to operate, so GunnyBot cannot be set up from the application. GenAI.mil is the only provider. Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on policy rulings, and neither is reachable. This is the system's only runtime egress path and its only interconnection. Implementation in `src/lib/gunnybot/`, single `fetch` call site in `client.ts`.
+**GunnyBot.** A planned AI assistant using GenAI.mil through a helper on the user's own machine. Since 2026-12-10 (POA&M 05) it is disabled and absent from every deployed build: the build-time flag `GENAI_ENABLED` must be the literal `true` to include it, and no deployed build sets it. With it unset, `next.config.ts` aliases `@/genai` to a notice-only stub (`src/genai/disabled.tsx`), so no GunnyBot module, GenAI.mil address or loopback address enters the bundle. `scripts/check-genai-strings.mjs` enforces that in CI and in both deploy workflows. The cloud.gov CSP is `connect-src 'self'`. The deployed system therefore has no runtime egress path and no interconnection. The source stays in `src/lib/gunnybot/` and the helper in `host-python/` and `host/`, for a future assessment. Anthropic was removed 2026-08-10 and Google Gemini 2026-12-08, both on policy rulings.
 
 **EDMS handoff mode.** The USMC EDMS Power App, hosted on a DoD IL5 tenant, launches SemperScribe with a scalar-only prefill in a URL fragment. The handoff is inbound and one-way. The drafted document returns to EDMS as a file the user uploads by hand. SemperScribe holds no credential for EDMS, makes no call to it, and gains no access to it. EDMS remains outside the authorization boundary, per Section 8.
 
@@ -26,19 +26,19 @@ Per FIPS PUB 199, "Standards for Security Categorization of Federal Information 
 
 | Security Objective | Potential Impact | Justification |
 |--------------------|------------------|---------------|
-| Confidentiality | Low | The system processes only user-entered text and stores none of it server-side. By design it does not collect PII or CUI. The GunnyBot egress path transmits user-selected text to a provider under the user's own key and credentials, on explicit action. That is a user-initiated disclosure to a third party the user selected, not a system-held aggregation, so it does not raise the confidentiality impact of this system. It is documented as an interconnection under SC-7 and as an accepted risk in Section 9. |
+| Confidentiality | Low | The system processes only user-entered text and stores none of it server-side. By design it does not collect PII or CUI. The deployed system has no egress path: GunnyBot is excluded at build time (POA&M 05). If GunnyBot is approved and enabled later, its egress path transmits user-selected text to GenAI.mil under the user's own key, on explicit action, and is reassessed then. |
 | Integrity | Low | The system processes a document draft on behalf of the user. Unauthorized modification would result in a malformed draft, not corruption of an authoritative record. Federal records are created downstream when the user uses the output officially; that record handling is out of scope for this system. |
 | Availability | Low | The system is static and reproducible from source. Loss of availability of one deployment (cloud.gov or GitHub Pages) would not prevent users from generating documents using a local clone or alternative deployment. |
 
 **Overall Categorization. Low.**
 
-Retained at Low after the GunnyBot and EDMS-mode reassessment. The reasoning is that this system aggregates and stores nothing. It has no backend, no database, and no persistent government data. GunnyBot moves text the user chose, to a provider the user chose, under a key the user supplied. EDMS mode carries five non-sensitive scalars inbound and nothing outbound.
+Retained at Low after the GunnyBot and EDMS-mode reassessment. The reasoning is that this system aggregates and stores nothing. It has no backend, no database, and no persistent government data. GunnyBot is not in the deployed build. EDMS mode carries five non-sensitive scalars inbound and nothing outbound.
 
 The categorization holds only while the following stay true. Each is a control, not an assumption.
 
 1. The EDMS handoff payload stays scalar. Adding the subject line, the letter body, or any free-text field would place CUI in a URL and force reassessment at Moderate. Enforced by per-field validation in `src/lib/edms-handoff.ts` and by `tests/edms-handoff.test.ts`.
 2. No direct write path to EDMS is built. A credential for an IL5 system held by this application would place it inside that system's boundary.
-3. GunnyBot egress stays restricted to GenAI.mil under EDMS mode. Enforced in `src/lib/gunnybot/client.ts` and by `tests/edms-egress-gate.test.ts`.
+3. GunnyBot stays out of every deployed build until approved. Enforced by the `GENAI_ENABLED` alias in `next.config.ts`, `scripts/check-genai-strings.mjs` in CI and both deploy workflows, and `tests/genai-flag.test.tsx`. In a `GENAI_ENABLED=true` build, egress stays restricted to GenAI.mil (`src/lib/gunnybot/client.ts`, `tests/edms-egress-gate.test.ts`).
 
 ### Information Types
 
@@ -129,7 +129,7 @@ NIST SP 800-53 Rev 5 Low baseline control selection. The status column indicates
 |---------|--------|-------|
 | PT-1 Policy and Procedures | Compliant | Privacy Notice covers PII posture. |
 | PT-2 Authority to Process PII | User's command | Four forms collect a Marine's EDIPI by design (NAVMC 10132, NAVMC 118(11), NAVMC 10274, Counseling Worksheet). The maintainer processes nothing: the data stays in the user's browser. The authority to collect it, and the SORN it files under, belong to the user's command (Privacy Notice Sections 4 and 7). |
-| PT-4 Consent | Compliant | GunnyBot is inert without a user-supplied key. The pre-send scan routes structured-identifier findings through an explicit consent dialog and fails closed when no handler is mounted (`lib/gunnybot/egress-gate.ts`). |
+| PT-4 Consent | Compliant | Deployed builds contain no GunnyBot. In a `GENAI_ENABLED=true` build GunnyBot is inert without a user-supplied key. The pre-send scan routes structured-identifier findings through an explicit consent dialog and fails closed when no handler is mounted (`lib/gunnybot/egress-gate.ts`). |
 | PT-5 Privacy Notice | Compliant | /privacy route plus SECURITY.md. |
 
 ### Risk Assessment (RA)
@@ -146,8 +146,8 @@ NIST SP 800-53 Rev 5 Low baseline control selection. The status column indicates
 |---------|--------|-------|
 | SA-1 Policy and Procedures | Compliant | OSS Guidance compliance documented in LICENSES.md. |
 | SA-4 Acquisition Process | Compliant | OSS acquisition via npm with license review. |
-| SA-8 Security and Privacy Engineering Principles | Compliant | User-responsibility framing, no telemetry, no backend. Runtime external touch is limited to the opt-in GunnyBot path with a single enforcement point, and the EDMS handoff is scalar-only and inbound. |
-| SA-9 External System Services | Partial | GunnyBot providers are external services the user contracts with directly under their own key. No maintainer-side agreement, SLA, or data-processing terms exist with any provider. Disclosed in the settings panel and in `docs/PRIVACY_POSTURE.md` sections 8 and 9. Users with a residency or retention obligation select GenAI.mil. |
+| SA-8 Security and Privacy Engineering Principles | Compliant | User-responsibility framing, no telemetry, no backend. Deployed builds have no runtime external touch (GunnyBot excluded at build time), and the EDMS handoff is scalar-only and inbound. |
+| SA-9 External System Services | N/A in deployed builds | GunnyBot is excluded from deployed builds. If enabled later: GunnyBot providers are external services the user contracts with directly under their own key. No maintainer-side agreement, SLA, or data-processing terms exist with any provider. Disclosed in the settings panel and in `docs/PRIVACY_POSTURE.md` sections 8 and 9. Users with a residency or retention obligation select GenAI.mil. |
 | SA-22 Unsupported System Components | Tracked | inflight memory leak and old glob versions documented as accepted residual where applicable. |
 
 ### System and Communications Protection (SC)
@@ -156,8 +156,8 @@ NIST SP 800-53 Rev 5 Low baseline control selection. The status column indicates
 |---------|--------|-------|
 | SC-1 Policy and Procedures | Compliant | Architecture is static SPA with no backend. |
 | SC-5 Denial of Service Protection | N/A | Static export, no compute to exhaust. |
-| SC-7 Boundary Protection | Partial | Boundary is the user's browser plus the static origin. One runtime egress path exists: GunnyBot to a user-selected provider, on explicit user action with a user-supplied key. Single enforcement point at `streamChat` in `lib/gunnybot/client.ts`. Under EDMS mode, commercial providers are blocked there and only GenAI.mil is reachable. The gate fails closed on an unrecognised provider. |
-| SC-7(5) Deny by Default | Compliant, EDMS mode only | Provider allowlist of one, in EDMS mode or not. Anything not on it is refused before `fetch`. `tests/edms-egress-gate.test.ts`. |
+| SC-7 Boundary Protection | Compliant | Boundary is the user's browser plus the static origin. Deployed builds have no runtime egress path; the cloud.gov CSP is `connect-src 'self'`. In a `GENAI_ENABLED=true` build (not deployed) one egress path exists: GunnyBot, on explicit user action with a user-supplied key. Single enforcement point at `streamChat` in `lib/gunnybot/client.ts`. Under EDMS mode, commercial providers are blocked there and only GenAI.mil is reachable. The gate fails closed on an unrecognised provider. |
+| SC-7(5) Deny by Default | Compliant | cloud.gov CSP `connect-src 'self'` denies every other host (`tests/security-headers.test.ts`). In a `GENAI_ENABLED=true` build, a provider allowlist of one, in EDMS mode or not; anything not on it is refused before `fetch` (`tests/edms-egress-gate.test.ts`). |
 | SC-8 Transmission Confidentiality and Integrity | Compliant | The provider endpoint is HTTPS. Inbound EDMS prefill rides the URL fragment, which browsers do not transmit to the server, so it does not appear in host access logs. |
 | SC-18 Mobile Code | Compliant | Client-side JavaScript only, served from the static origin. No dynamic code loading at runtime. |
 | SC-28 Protection of Information at Rest | Partial | Drafts rest in browser `localStorage` and IndexedDB. Encrypted share links use AES-256-GCM (`lib/crypto-utils.ts`). EDMS mode state is `sessionStorage` and expires with the tab. Provider-side retention of text sent through GunnyBot is outside this system's control and is disclosed to the user before a key is saved. |
@@ -239,18 +239,10 @@ Text representation of the system boundary.
 |   |  (HTML/JS/CSS)  |        +----------------------+      |
 |   +-----------------+                                      |
 |           ^     |                                          |
-|           |     | GunnyBot only, opt-in, user's own key    |
-|           |     +---------------------------------------+  |
-+-----------|-----------------------------------------|------+
-            |                                         |
-            |                                         v
-            |               +-----------------------------------------+
-            |               | GenAI.mil, the only AI provider (HTTPS) |
-            |               |  api.genai.mil, via a local helper on   |
-            |               |  127.0.0.1                              |
-            |               | OUTSIDE the boundary. GenAI.mil is the  |
-            |               | only provider.                          |
-            |               +-----------------------------------------+
+|           |                                                |
+|           |   No AI egress: GunnyBot is excluded from      |
+|           |   deployed builds (GENAI_ENABLED, POA&M 05).   |
++-----------|------------------------------------------------+
             |
             | HTTPS (same origin)
             |
@@ -280,7 +272,7 @@ Out of the boundary.
 - The user's workstation operating system.
 - Any network the user is on.
 - Any downstream system the user routes a generated document through (e.g., email, EDMS, official records repositories).
-- Any AI provider a user selects in GunnyBot. The user contracts with the provider directly under their own key. Provider-side handling, retention, and residency are governed by that provider's own posture.
+- GenAI.mil. Not reachable from deployed builds; listed for a future `GENAI_ENABLED=true` assessment. The user would contract with the provider directly under their own key. Provider-side handling, retention, and residency are governed by that provider's own posture.
 - The USMC EDMS Power App and its SharePoint document library, which carry their own DoD IL5 authorization. The handoff is a URL launch and a manual file upload, not an interconnection this system holds credentials for.
 
 ### Response Security Headers (SC)
@@ -295,7 +287,7 @@ The cloud.gov deployment sets Content-Security-Policy (`frame-ancestors 'self'`,
 | MPL-2.0 axe-core transitive | Low | Dev-only dependency, not in production bundle. Approval gap closes if PoC moves to formal release. |
 | No formal SLA for vulnerability response | Low | Personal PoC. Documented in SECURITY.md. |
 | No coordinated disclosure process | Low | Documented in SECURITY.md. Best-effort triage. |
-| GunnyBot transmits user-entered text to a commercial provider outside EDMS mode | Moderate | Opt-in, requires a user-supplied key, disclosed in the settings panel, the privacy notice, and `docs/PRIVACY_POSTURE.md` section 1. Users under a residency or retention obligation select GenAI.mil. Under EDMS mode, commercial providers are blocked in code. |
+| GunnyBot transmits user-entered text to GenAI.mil | Closed for deployed builds 2026-12-10 | GunnyBot is excluded from every deployed build (POA&M 05). Retained here for a future `GENAI_ENABLED=true` assessment: opt-in, requires a user-supplied key, disclosed in the settings panel, the privacy notice, and `docs/PRIVACY_POSTURE.md` section 1. Users under a residency or retention obligation select GenAI.mil. Under EDMS mode, commercial providers are blocked in code. |
 | The pre-send scan detects SSN and EDIPI patterns only | Moderate | Names, ranks, units, subject lines, and body text pass untouched. Keyword matching was removed because bare-substring matches flagged ordinary correspondence vocabulary constantly, producing alert fatigue. The control is informed consent, not filtering, and it is documented as such rather than overclaimed. |
 | No maintainer-side agreement with any AI provider | Moderate | The user is the contracting party. No maintainer-side data-processing terms exist or are claimed. |
 | EDMS mode is a usability guard, not a security boundary | Low | Accepted 2026-09-07 (audit P2-7). The mode rests on an unsigned `#edms=` fragment and a tab-scoped flag: anyone enters it with a crafted link and leaves it by opening a new tab. Its three controls (GenAI.mil only, no share links, EDMS filenames) reduce mistakes by a drafter working an EDMS request. They do not stop a user who wants around them, and nothing sensitive rides on the mode: no credential, no access, no data path. Documented the same way in `docs/PRIVACY_POSTURE.md` Section 13. |

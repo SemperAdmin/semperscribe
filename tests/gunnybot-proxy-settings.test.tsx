@@ -72,11 +72,11 @@ describe('GunnyBotSettings proxy control', () => {
     useGunnyStore.setState({ keyPresent: true });
     render(<GunnyBotSettings />);
 
-    const field = screen.getByPlaceholderText('http://127.0.0.1:8443');
-    fireEvent.change(field, { target: { value: 'http://127.0.0.1:8443/' } });
+    const field = screen.getByPlaceholderText('http://127.0.0.1:8765/api');
+    fireEvent.change(field, { target: { value: 'http://127.0.0.1:8765/api/' } });
     fireEvent.click(screen.getByRole('button', { name: /save proxy/i }));
 
-    expect(getProxyUrl('genaimil')).toBe('http://127.0.0.1:8443');
+    expect(getProxyUrl('genaimil')).toBe('http://127.0.0.1:8765/api');
     expect(screen.queryByText(/will not work until you set a proxy URL/i)).toBeNull();
     const test = screen.getByRole('button', { name: /test connection/i }) as HTMLButtonElement;
     expect(test.disabled).toBe(false);
@@ -99,7 +99,7 @@ describe('GunnyBotSettings proxy control', () => {
 describe('GunnyBotSettings remote proxy refusal (P2-2)', () => {
   it('refuses a remote host, names it, and stores nothing', () => {
     render(<GunnyBotSettings />);
-    const field = screen.getByPlaceholderText('http://127.0.0.1:8443');
+    const field = screen.getByPlaceholderText('http://127.0.0.1:8765/api');
     fireEvent.change(field, { target: { value: 'https://example.org:8443/gw' } });
 
     expect(screen.getByText(/example\.org:8443 is not on this machine/i)).toBeTruthy();
@@ -111,7 +111,7 @@ describe('GunnyBotSettings remote proxy refusal (P2-2)', () => {
 
   it('saves a loopback host with no warning shown', () => {
     render(<GunnyBotSettings />);
-    fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:8443'), { target: { value: 'http://localhost:9000' } });
+    fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:8765/api'), { target: { value: 'http://localhost:9000' } });
     expect(screen.queryByText(/is not on this machine/i)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /save proxy/i }));
     expect(getProxyUrl('genaimil')).toBe('http://localhost:9000');
@@ -124,7 +124,7 @@ describe('GunnyBotSettings remote proxy refusal (P2-2)', () => {
     setEdmsContext({ requestId: 'REQ-1', ruc: '12345', ssic: '1650', docType: 'basic' });
     try {
       render(<GunnyBotSettings />);
-      fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:8443'), { target: { value: 'https://example.org/gw' } });
+      fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:8765/api'), { target: { value: 'https://example.org/gw' } });
       expect(screen.getByText(/example\.org is not on this machine/i)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: /save proxy/i }));
       expect(getProxyUrl('genaimil')).toBeNull();
@@ -140,12 +140,12 @@ describe('GunnyBotSettings in EDMS mode', () => {
     const { setEdmsContext, clearEdmsContext, resetEdmsCacheForTests } = await import('@/lib/edms-mode');
     resetEdmsCacheForTests();
     setEdmsContext({ requestId: 'REQ-1', ruc: '12345', ssic: '1650', docType: 'basic' });
-    setProxyUrl('genaimil', 'http://127.0.0.1:8443');
+    setProxyUrl('genaimil', 'http://127.0.0.1:8765/api');
     useGunnyStore.setState({ provider: 'genaimil', model: 'gemini-3.8-flash-withtools', keyPresent: false });
     try {
       render(<GunnyBotSettings />);
       expect(useGunnyStore.getState().provider).toBe('genaimil');
-      expect(screen.getByText('http://127.0.0.1:8443')).toBeTruthy();
+      expect(screen.getByText('http://127.0.0.1:8765/api')).toBeTruthy();
       expect(screen.queryByText(/will not work until you set a proxy URL/i)).toBeNull();
     } finally {
       clearEdmsContext();
@@ -180,10 +180,10 @@ describe('GunnyBotSettings on a loopback page origin', () => {
   });
 
   it('shows a saved proxy as saved and drops the detected line', () => {
-    setProxyUrl('genaimil', 'http://127.0.0.1:8443');
+    setProxyUrl('genaimil', 'http://127.0.0.1:8765/api');
     render(<GunnyBotSettings />);
     expect(screen.queryByText(/detected automatically/i)).toBeNull();
-    expect(screen.getByText('http://127.0.0.1:8443')).toBeTruthy();
+    expect(screen.getByText('http://127.0.0.1:8765/api')).toBeTruthy();
     expect(screen.getByRole('button', { name: /clear proxy/i })).toBeTruthy();
   });
 });

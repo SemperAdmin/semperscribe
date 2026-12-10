@@ -42,7 +42,7 @@ The following are explicit non-concerns for this PoC.
 
 - Cross-site scripting, prototype pollution, path traversal, or code injection in the active SemperScribe source under `src/`.
 - Supply chain integrity findings against direct dependencies in `package.json`.
-- Unintended information leakage that routes input data (drafted correspondence content) to any third-party host, outside the opt-in GunnyBot data flow described below. A GunnyBot code path that transmits content the user did not submit, targets a host the user did not configure, or fires when no key is set remains in scope.
+- Unintended information leakage that routes input data (drafted correspondence content) to any third-party host. GunnyBot is absent from deployed builds (see below), so any AI-bound request from the deployed site, or any GenAI client code found in a deployed bundle, is in scope.
 - License compliance gaps in the dependency tree.
 
 ## NLDP Data Packages
@@ -94,9 +94,14 @@ is in scope for a report on the same terms as `src/`. The absence of
 authentication on a loopback listener is the documented design and is
 not a finding. See [`docs/COMPANION.md`](docs/COMPANION.md).
 
-## Third-Party Data Flow (GunnyBot)
+## GunnyBot (Planned, Disabled)
 
-SemperScribe includes an optional assistant, GunnyBot, disabled until the user supplies a personal LLM provider API key. When enabled and used, GunnyBot sends the text the user submits to it (a typed question, a draft paragraph, or the document body for a review) to GenAI.mil, the only provider, through a helper on the user's own machine (127.0.0.1), under the user's own key. The helper is not offered for download until the application has an approval to operate; the download is disabled in the application. GenAI.mil processes that text under its own terms, outside SemperScribe's control. The key is held in browser session memory only, clears when the tab closes, and is never written to disk or sent to any SemperScribe-controlled host. This is an opt-in, user-controlled data flow, documented in the Privacy and Security Notice. The application applies no attestation or content filtering before sending, so the user is solely responsible for not submitting CUI, PII, or classified text to GunnyBot. This intentional flow is not an information-leakage defect. See In Scope above for the GunnyBot behavior that remains reportable.
+GunnyBot, an AI assistant that would use GenAI.mil through a helper on the user's own computer, is a planned capability. It is disabled and absent from every deployed build until the application is approved for official use (POA&M 05). No data leaves the browser for GenAI.mil or any other AI service.
+
+- **Build-time flag.** `GENAI_ENABLED` is read by `next.config.ts` at build time. Unless it is the literal `true`, `@/genai` is aliased to `src/genai/disabled.tsx`, so no module under `src/lib/gunnybot/` or `src/components/gunnybot/` enters the bundle. Settings, Assistant shows a notice only, with no input, button or link. Deployed builds leave the flag unset.
+- **Guard.** `scripts/check-genai-strings.mjs` scans the build output for `api.genai.mil`, `127.0.0.1`, `localhost:87` and the helper ports `:8443`, `:8765` to `:8768`, and fails on any hit. It runs in CI and in both deploy workflows after the build.
+- **Leftovers.** On load the default build removes the assistant settings earlier versions stored: localStorage keys starting `gunnybot.` (the saved proxy URL, `gunnybot.proxy.v1`), sessionStorage keys starting `gunnybot-key-`, and any `gunnybot` key in the IndexedDB `semperscribe` database's `settings` store (`src/lib/genai-storage-cleanup.ts`).
+- **Helper.** The helper source stays in `host-python/` and `host/`; it is not offered for download from the site.
 
 ## Response Security Headers
 
@@ -123,7 +128,7 @@ CSP, and WebKit enforces the inherited `frame-ancestors` on that iframe
 (measured 2026-09-10; `'none'` blanked the preview on iPhone Safari).
 Third-party framing stays refused. `frame-ancestors`, `object-src 'none'`,
 `base-uri 'self'`, `form-action 'self'`, and the constrained
-`connect-src` (self, GenAI.mil, and loopback) carry the policy's
+`connect-src 'self'` carry the policy's
 protective weight. The app has no HTML injection sink, verified in the
 2026-09-08 review, so the inline allowance carries no known live risk.
 
