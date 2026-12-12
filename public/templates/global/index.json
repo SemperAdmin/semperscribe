@@ -7,6 +7,20 @@
     "url": "/templates/global/usmc-basic-letter.nldp"
   },
   {
+    "id": "sponsorship-coordinator-appointment",
+    "title": "Sponsorship Coordinator Appointment Letter",
+    "description": "Appoints the unit Sponsorship Coordinator in writing, from the MCO 1320.11H sample at enclosure (1).",
+    "documentType": "basic",
+    "url": "/templates/global/sponsorship-coordinator-appointment.nldp"
+  },
+  {
+    "id": "sponsorship-assignment",
+    "title": "Sponsorship Assignment Letter",
+    "description": "Assigns a Sponsor to an inbound Marine, for the commanding officer's signature, from the MCO 1320.11H sample at enclosure (7).",
+    "documentType": "basic",
+    "url": "/templates/global/sponsorship-assignment.nldp"
+  },
+  {
     "id": "business-letter",
     "title": "Business Letter",
     "description": "Correspondence with non-DoD entities, agencies, or individuals.",
