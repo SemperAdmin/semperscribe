@@ -15,6 +15,7 @@ import { DLABusinessLetterTemplate } from './dla-business-letter';
 import { ITypeTemplate } from '@/lib/i-type/template';
 import { blankVolumeTemplate, multiChapterVolumeTemplate } from './volume';
 import { vol17VerificationTemplate } from './vol17-verification';
+import { SponsorshipCoordinatorAppointmentTemplate, SponsorshipAssignmentTemplate } from './sponsorship';
 
 // Re-export all templates
 export * from './types';
@@ -129,6 +130,11 @@ export const PUBLISHED_TEMPLATES: Record<string, DocumentTemplate> = {
   // publish.ts) so it is reachable from the same Templates picker every
   // other document type uses, not a Volume-only side door.
   'mco-5800-16-volume-17-verification': vol17VerificationTemplate(),
+
+  // MCO 1320.11H w/Admin CH-1, Marine Corps Sponsorship Program: the
+  // sample letters at enclosures (1) and (7).
+  'sponsorship-coordinator-appointment': SponsorshipCoordinatorAppointmentTemplate,
+  'sponsorship-assignment': SponsorshipAssignmentTemplate,
 };
 
 /**

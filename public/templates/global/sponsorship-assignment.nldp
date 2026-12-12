@@ -1,0 +1,109 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_sponsorship-assignment",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Sponsorship Assignment Letter",
+      "description": "Assigns a Sponsor to an inbound Marine, for the commanding officer's signature, from the MCO 1320.11H sample at enclosure (7).",
+      "subject": "SPONSORSHIP ASSIGNMENT",
+      "documentType": "basic",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "basic",
+      "ssic": "1320",
+      "originatorCode": "S-1",
+      "date": "12 Dec 26",
+      "from": "Commanding Officer, Unit Name",
+      "to": "Staff Sergeant Sample B. Sponsor 0000000000/0111 USMC",
+      "subj": "SPONSORSHIP ASSIGNMENT",
+      "sig": "I. M. COMMANDER",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "MCO 1320.11H w/Admin CH-1",
+      "Command or unit sponsorship guidance, if any",
+      "Joint Travel Regulations (JTR)"
+    ],
+    "enclosures": [],
+    "copyTos": [],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "You have been selected to sponsor the following inbound Marine who will be reporting to (command/unit). References (a) and (b) provide guidance for this assignment."
+      },
+      {
+        "id": 2,
+        "level": 2,
+        "content": "Name:"
+      },
+      {
+        "id": 3,
+        "level": 2,
+        "content": "Unit:"
+      },
+      {
+        "id": 4,
+        "level": 2,
+        "content": "Email:"
+      },
+      {
+        "id": 5,
+        "level": 1,
+        "content": "Assignment as a Sponsor is considered an honor, and as a Sponsor you provide that initial important contact between the inbound Marine, the family, the new home, and/or the new duty station. Easing the transition to a new assignment makes your role even more critical. You will provide the Marine with the first impression of our unit and installation. This initial impression is crucial to the Marine's long-term attitude and performance."
+      },
+      {
+        "id": 6,
+        "level": 1,
+        "content": "Within ten (10) working days of receipt of this letter, you are directed to send a letter or email of introduction. Include a description of yourself and the unit."
+      },
+      {
+        "id": 7,
+        "level": 1,
+        "content": "Contact the Information, Referral and Relocation office in Marine and Family Programs for information on the relocation services that are available, including Permanent Change of Station (PCS) workshops, Welcome Aboard workshops, and Lending Lockers services. For additional resources, contact the Deployment Readiness Coordinator (DRC) or Uniformed Readiness Coordinator (URC) to coordinate a welcome on behalf of the Unit, Personal and Family Readiness Program (UPFRP)."
+      },
+      {
+        "id": 8,
+        "level": 1,
+        "content": "You will be authorized reimbursement for mileage if using your privately owned vehicle to transport the inbound Marine and his or her family from the airport to temporary lodging, to include tolls and parking expenses related to this activity, in accordance with reference (c)."
+      },
+      {
+        "id": 9,
+        "level": 1,
+        "content": "I urge you to express a genuine interest in the Marine's needs while the Marine settles into our unit and area. If you need assistance with your sponsorship duties or have any questions, please contact your Sponsorship Coordinator and/or the installation Information, Referral and Relocation Manager."
+      }
+    ]
+  }
+}

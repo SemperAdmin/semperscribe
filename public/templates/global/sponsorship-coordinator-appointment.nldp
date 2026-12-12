@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_sponsorship-coordinator-appointment",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Sponsorship Coordinator Appointment Letter",
+      "description": "Appoints the unit Sponsorship Coordinator in writing, from the MCO 1320.11H sample at enclosure (1).",
+      "subject": "SPONSORSHIP COORDINATOR APPOINTMENT LETTER",
+      "documentType": "basic",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "basic",
+      "ssic": "1320",
+      "originatorCode": "S-1",
+      "date": "12 Dec 26",
+      "from": "Commanding Officer, Unit Name",
+      "to": "Sergeant Sample A. Marine 0000000000/0111 USMC",
+      "subj": "SPONSORSHIP COORDINATOR APPOINTMENT LETTER",
+      "sig": "I. M. COMMANDER",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "MCO 1320.11H w/Admin CH-1"
+    ],
+    "enclosures": [],
+    "copyTos": [
+      "Installation IR&R Program Manager"
+    ],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "You are hereby appointed as the Sponsorship Coordinator for this command. You will be guided in your duties by the reference."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "Ensure all assigned Sponsors are informed that in accordance with the reference, they are authorized reimbursement for allowable expenses incurred in performing their sponsor duties."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Questions related to sponsorship requirements should be directed to the installation Information, Referral and Relocation (IR&R) Program Manager. The IR&R Program Manager is a key resource for assisting you in the execution of your duties."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Ensure your Deployment Readiness Coordinator (DRC) or Uniformed Readiness Coordinator (URC) is aware of your role as Sponsorship Coordinator."
+      }
+    ]
+  }
+}
