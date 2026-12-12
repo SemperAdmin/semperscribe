@@ -35,6 +35,7 @@ export * from './dla-memorandum';
 export * from './dla-business-letter';
 export * from './volume';
 export * from './vol17-verification';
+export * from './sponsorship';
 
 // Master Registry
 export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
