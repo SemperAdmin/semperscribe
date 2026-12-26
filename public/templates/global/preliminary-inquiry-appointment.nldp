@@ -1,0 +1,94 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_preliminary-inquiry-appointment",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Preliminary Inquiry Appointment",
+      "description": "Appoints an officer to conduct a preliminary inquiry. Written from JAGMAN 0203; the JAGMAN has no sample for this letter.",
+      "subject": "PRELIMINARY INQUIRY INTO (DESCRIPTION OF INCIDENT)",
+      "documentType": "basic",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "basic",
+      "ssic": "5830",
+      "originatorCode": "CO",
+      "date": "26 Dec 26",
+      "from": "Commanding Officer, Unit Name",
+      "to": "Captain Sample A. Marine 0000000000/0000 USMC",
+      "subj": "PRELIMINARY INQUIRY INTO (DESCRIPTION OF INCIDENT)",
+      "sig": "I. M. COMMANDER",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "JAGINST 5800.7G (JAGMAN), Chapter II"
+    ],
+    "enclosures": [],
+    "copyTos": [
+      "Staff Judge Advocate"
+    ],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "Per reference (a), you are appointed to conduct a preliminary inquiry into the facts and circumstances surrounding (description of incident) that occurred at (location) on (date)."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "The purpose of this inquiry is to determine what happened, how serious it is, and whether further investigation is warranted. Limit your inquiry to what is needed to support a recommendation."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Submit a written report in the format of Appendix A-2-c of reference (a) by (date), normally three calendar days after the command learned of the incident. Request more time before that date if you need it."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Preserve all evidence you obtain. Record where each item is stored and the name and telephone number of the person responsible for it."
+      },
+      {
+        "id": 5,
+        "level": 1,
+        "content": "Consult (name and telephone number of judge advocate) before you begin and whenever a legal question arises."
+      },
+      {
+        "id": 6,
+        "level": 1,
+        "content": "If you suspect criminal misconduct at any point, stop, do not question the person suspected, and report to me immediately."
+      }
+    ]
+  }
+}

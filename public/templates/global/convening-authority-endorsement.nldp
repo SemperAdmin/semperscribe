@@ -1,0 +1,100 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_convening-authority-endorsement",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Convening Authority Endorsement",
+      "description": "Forwards a command investigation with the convening authority's action. Written from JAGMAN 0209; the JAGMAN has no sample for this endorsement.",
+      "subject": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "documentType": "endorsement",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "FIRST",
+      "basicLetterReference": "Capt S. A. Marine's ltr 5830 of 26 Dec 26",
+      "referenceWho": "Capt S. A. Marine's",
+      "referenceType": "ltr",
+      "referenceDate": "26 Dec 26",
+      "startingReferenceLevel": "b",
+      "startingEnclosureNumber": "2",
+      "startingPageNumber": 2,
+      "previousPackagePageCount": 1,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black",
+      "documentType": "endorsement",
+      "ssic": "5830",
+      "basicLetterSsic": "5830",
+      "originatorCode": "CO",
+      "date": "30 Dec 26",
+      "from": "Commanding Officer, Unit Name",
+      "samePageOmitsIdentification": true,
+      "to": "General Court-Martial Convening Authority, Command Name",
+      "subj": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "endorsementPlacement": "new-page",
+      "sig": "I. M. COMMANDER",
+      "delegationText": ""
+    },
+    "vias": [],
+    "references": [],
+    "enclosures": [],
+    "copyTos": [
+      "Staff Judge Advocate"
+    ],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "Readdressed and forwarded."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "The findings of fact, opinions and recommendations of the investigating officer are approved, except as follows: (state each one modified, disapproved or added, and why. If none, end the sentence at \"approved\")."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Corrective action: (state the action taken or to be taken, the person responsible, and the completion date)."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Punitive or administrative action: (state the action taken or contemplated, or that none is warranted. Do not mention or attach a nonpunitive letter)."
+      },
+      {
+        "id": 5,
+        "level": 1,
+        "content": "The original evidence is held at (location) by (name and telephone number of custodian). It will be kept until its release is authorized."
+      },
+      {
+        "id": 6,
+        "level": 1,
+        "content": "Injury or disease only: I have determined that the injury or disease of (name) was incurred (in line of duty and not due to the member's own misconduct). (If the determination may be adverse: The member was notified on (date), was given up to 10 calendar days to respond, and (did / did not) respond.)"
+      },
+      {
+        "id": 7,
+        "level": 1,
+        "content": "Death only: I recommend a determination that the death of (name) occurred (in line of duty and not due to the member's own misconduct). The determination rests with the general court-martial convening authority."
+      }
+    ]
+  }
+}

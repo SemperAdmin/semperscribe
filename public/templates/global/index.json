@@ -21,6 +21,30 @@
     "url": "/templates/global/sponsorship-assignment.nldp"
   },
   {
+    "id": "preliminary-inquiry-appointment",
+    "title": "Preliminary Inquiry Appointment",
+    "description": "Appoints an officer to conduct a preliminary inquiry. Written from JAGMAN 0203; the JAGMAN has no sample for this letter.",
+    "documentType": "basic",
+    "category": "investigations",
+    "url": "/templates/global/preliminary-inquiry-appointment.nldp"
+  },
+  {
+    "id": "command-investigation-convening-order",
+    "title": "Command Investigation Convening Order",
+    "description": "Appoints an investigating officer to conduct a command investigation. From the JAGMAN sample at A-2-d, with the further instructions 0206c calls for.",
+    "documentType": "basic",
+    "category": "investigations",
+    "url": "/templates/global/command-investigation-convening-order.nldp"
+  },
+  {
+    "id": "preliminary-inquiry-report",
+    "title": "Preliminary Inquiry Report",
+    "description": "Documents a completed preliminary inquiry and recommends the next step. From the JAGMAN sample at A-2-c.",
+    "documentType": "basic",
+    "category": "investigations",
+    "url": "/templates/global/preliminary-inquiry-report.nldp"
+  },
+  {
     "id": "business-letter",
     "title": "Business Letter",
     "description": "Correspondence with non-DoD entities, agencies, or individuals.",
@@ -47,6 +71,30 @@
     "description": "Figure 9-1 of SECNAV M-5216.5 as one document: the NAS Meridian letter signed by its writer, and the first endorsement added to its signature page by the first Via addressee.",
     "documentType": "same-page-endorsement",
     "url": "/templates/global/same-page-figure-9-1.nldp"
+  },
+  {
+    "id": "investigation-extension-request",
+    "title": "Investigation Extension Request",
+    "description": "The investigating officer's request for more time, with the convening authority's decision on the same page. Written from JAGMAN 0206d; the JAGMAN has no sample for this letter.",
+    "documentType": "same-page-endorsement",
+    "category": "investigations",
+    "url": "/templates/global/investigation-extension-request.nldp"
+  },
+  {
+    "id": "preliminary-inquiry-endorsement",
+    "title": "Preliminary Inquiry Endorsement",
+    "description": "Records the commander's decision on a preliminary inquiry report. From the endorsement block of the JAGMAN sample at A-2-c.",
+    "documentType": "endorsement",
+    "category": "investigations",
+    "url": "/templates/global/preliminary-inquiry-endorsement.nldp"
+  },
+  {
+    "id": "convening-authority-endorsement",
+    "title": "Convening Authority Endorsement",
+    "description": "Forwards a command investigation with the convening authority's action. Written from JAGMAN 0209; the JAGMAN has no sample for this endorsement.",
+    "documentType": "endorsement",
+    "category": "investigations",
+    "url": "/templates/global/convening-authority-endorsement.nldp"
   },
   {
     "id": "memorandum-for-record",

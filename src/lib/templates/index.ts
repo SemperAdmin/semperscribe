@@ -15,6 +15,7 @@ import { DLABusinessLetterTemplate } from './dla-business-letter';
 import { ITypeTemplate } from '@/lib/i-type/template';
 import { blankVolumeTemplate, multiChapterVolumeTemplate } from './volume';
 import { vol17VerificationTemplate } from './vol17-verification';
+import { INVESTIGATION_LETTERS } from './investigations';
 import { SponsorshipCoordinatorAppointmentTemplate, SponsorshipAssignmentTemplate } from './sponsorship';
 
 // Re-export all templates
@@ -36,6 +37,7 @@ export * from './dla-business-letter';
 export * from './volume';
 export * from './vol17-verification';
 export * from './sponsorship';
+export * from './investigations';
 
 // Master Registry
 export const DOCUMENT_TEMPLATES: Record<string, DocumentTemplate> = {
@@ -136,6 +138,7 @@ export const PUBLISHED_TEMPLATES: Record<string, DocumentTemplate> = {
   // sample letters at enclosures (1) and (7).
   'sponsorship-coordinator-appointment': SponsorshipCoordinatorAppointmentTemplate,
   'sponsorship-assignment': SponsorshipAssignmentTemplate,
+  ...INVESTIGATION_LETTERS,
 };
 
 /**

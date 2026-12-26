@@ -12,6 +12,12 @@ export interface DocumentTemplate {
   /** The document type this template belongs to */
   typeId: FormData['documentType'];
   
+  /** Picker option the template opens, when it is not the type itself (same-page endorsement). */
+  pickerType?: string;
+
+  /** Browse Templates category that cuts across document types. */
+  category?: 'investigations';
+
   /** Human-readable name of the template */
   name: string;
   

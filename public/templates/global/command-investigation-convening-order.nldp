@@ -1,0 +1,130 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_command-investigation-convening-order",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Command Investigation Convening Order",
+      "description": "Appoints an investigating officer to conduct a command investigation. From the JAGMAN sample at A-2-d, with the further instructions 0206c calls for.",
+      "subject": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "documentType": "basic",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "basic",
+      "ssic": "5830",
+      "originatorCode": "CO",
+      "date": "26 Dec 26",
+      "from": "Commanding Officer, Unit Name",
+      "to": "Captain Sample A. Marine 0000000000/0000 USMC",
+      "subj": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "sig": "I. M. COMMANDER",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "JAGINST 5800.7G (JAGMAN), Chapter II"
+    ],
+    "enclosures": [],
+    "copyTos": [
+      "Staff Judge Advocate",
+      "Commanding Officer, Headquarters Company"
+    ],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "This appoints you, per reference (a), to inquire into the facts and circumstances surrounding (description of incident) that occurred at (location) on (date)."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "Investigate the cause of the incident, resulting injuries and damages, and any fault, neglect, or responsibility therefor. If you have not previously done so, read Chapter II of reference (a) in its entirety before beginning your investigation."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Report findings of fact that explain, as fully as the evidence allows, who was involved, what happened, and where, when, how and why it happened."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Include your opinions and recommendations, and recommend appropriate administrative or disciplinary action."
+      },
+      {
+        "id": 5,
+        "level": 1,
+        "content": "Submit your report in letter form by (date), normally within 30 calendar days of this order, or within 20 days of the death or its discovery in a death case. Request any extension from me before that date and state the reason."
+      },
+      {
+        "id": 6,
+        "level": 1,
+        "content": "Comply with the following when you collect information:"
+      },
+      {
+        "id": 7,
+        "level": 2,
+        "content": "Give a Privacy Act statement to each person from whom you request personal information."
+      },
+      {
+        "id": 8,
+        "level": 2,
+        "content": "Handle protected health information as the Health Insurance Portability and Accountability Act (HIPAA) requires."
+      },
+      {
+        "id": 9,
+        "level": 2,
+        "content": "Advise any service member you suspect of an offense of their rights under Article 31, Uniform Code of Military Justice (UCMJ), before questioning. Consult a judge advocate first."
+      },
+      {
+        "id": 10,
+        "level": 2,
+        "content": "Before asking an injured member about the origin of a disease or injury, give the warning section 0212 of reference (a) requires."
+      },
+      {
+        "id": 11,
+        "level": 1,
+        "content": "Coordinate with the Naval Criminal Investigative Service (NCIS) if it is investigating the same matter. Report any conflict between the two investigations to me immediately."
+      },
+      {
+        "id": 12,
+        "level": 1,
+        "content": "You may seek legal advice from (name and telephone number), the command staff judge advocate, during the course of your investigation."
+      },
+      {
+        "id": 13,
+        "level": 1,
+        "content": "By copy of this appointing order, Commanding Officer, Headquarters Company, is directed to furnish necessary clerical assistance."
+      }
+    ]
+  }
+}

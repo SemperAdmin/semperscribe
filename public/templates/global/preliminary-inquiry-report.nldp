@@ -1,0 +1,90 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_preliminary-inquiry-report",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Preliminary Inquiry Report",
+      "description": "Documents a completed preliminary inquiry and recommends the next step. From the JAGMAN sample at A-2-c.",
+      "subject": "PRELIMINARY INQUIRY INTO (DESCRIPTION OF INCIDENT)",
+      "documentType": "basic",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "basic",
+      "ssic": "5830",
+      "originatorCode": "S-3",
+      "date": "26 Dec 26",
+      "from": "Captain Sample A. Marine 0000000000/0000 USMC",
+      "to": "Commanding Officer, Unit Name",
+      "subj": "PRELIMINARY INQUIRY INTO (DESCRIPTION OF INCIDENT)",
+      "sig": "S. A. MARINE",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "JAGINST 5800.7G (JAGMAN), Section 0203"
+    ],
+    "enclosures": [
+      "Appointing order",
+      "(Statement, document, record or photograph reviewed)"
+    ],
+    "copyTos": [],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "This reports completion of the preliminary inquiry conducted in accordance with reference (a) and enclosure (1) into (description of incident)."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "Personnel contacted: (list each person by name, rank, title, unit and telephone number)."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Materials reviewed: (list documents, objects and other materials reviewed. For anything of probable evidentiary value, state where it is stored and the name and telephone number of the person responsible for it). See enclosure (2)."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Summary of findings: (summarize what occurred in enough detail to support the recommendation, and state what is not known)."
+      },
+      {
+        "id": 5,
+        "level": 1,
+        "content": "Recommendation: (choose one: consult a judge advocate; no further investigation warranted; command investigation; litigation-report investigation; board of inquiry; or court of inquiry)."
+      }
+    ]
+  }
+}

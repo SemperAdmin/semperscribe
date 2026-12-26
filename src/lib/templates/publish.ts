@@ -157,7 +157,8 @@ export function indexEntry(id: string, template: DocumentTemplate) {
     id,
     title: template.name,
     description: template.description,
-    documentType: template.typeId,
+    documentType: template.pickerType ?? template.typeId,
+    ...(template.category ? { category: template.category } : {}),
     url: `/templates/global/${id}.nldp`,
   };
 }
