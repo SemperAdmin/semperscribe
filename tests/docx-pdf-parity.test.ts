@@ -18,7 +18,11 @@ const form = (over: object) => ({ ...FIXTURE_FORM_DATA, date: '2026-02-10', subj
 
 async function parts(blob: Blob) {
   const zip = await JSZip.loadAsync(await blob.arrayBuffer());
-  const read = (name: string) => zip.file(name)!.async('string');
+  const read = (name: string) => {
+    const file = zip.file(name);
+    if (!file) throw new Error(`Missing from the Word file: ${name}`);
+    return file.async('string');
+  };
   const headers = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/header\d+\.xml$/.test(n)).map(read));
   return { xml: await read('word/document.xml'), styles: await read('word/styles.xml'), headers };
 }
@@ -81,6 +85,18 @@ describe('staffing papers print what the PDF prints', () => {
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order.at(-1)).toBeLessThan(text.findIndex((t) => t.includes('Body paragraph.')));
+  });
+
+  it.each(['information-paper', 'decision-paper'])('a %s numbers its enclosures, in Word and in the PDF', async (documentType) => {
+    const squash = (s: string) => s.replace(/\s+/g, '');
+    const word = squash(lines((await render({ ...PAPER, documentType }, BODY, ['A ref'], ['First encl', 'Second encl'])).xml).join(''));
+    const layout = await extractPdfTextLayout(await generateBasePDFBlob(form({ ...PAPER, documentType }), [], ['A ref'], ['First encl', 'Second encl'], [], BODY, []));
+    const pdf = squash(layout.map((i) => i.text).join(''));
+    for (const text of [word, pdf]) {
+      expect(text).toContain('Ref:(a)Aref');
+      expect(text).toContain('Encl:(1)Firstencl(2)Secondencl');
+      expect(text).not.toContain('Tab:');
+    }
   });
 
   it('a position paper lists tabs by letter', async () => {

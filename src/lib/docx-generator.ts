@@ -1284,7 +1284,7 @@ async function buildDocxParts(
 
   // --- Body Paragraphs ---
   const bodyParagraphs: (Paragraph | Table)[] = [];
-  const paragraphsUnmarked = paragraphs.filter(p => p.content.trim() || p.title);
+  const paragraphsUnmarked = paragraphs.filter(p => p.content.trim() || p.title?.trim());
   // P2: portion prefixes prepend to content so wrapping and indent
   // math see the real line (DoDM 5200.01 V2 portion convention).
   const paragraphsWithContent = markingsOn && classification.portionMarking
