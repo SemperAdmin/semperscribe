@@ -57,7 +57,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { SavedLetter } from '@/types';
-import { useTemplates, templateMatchesDocumentType, Template } from '@/hooks/useTemplates';
+import { onOpenInvestigationTemplates, useTemplates, templateMatchesDocumentType, Template } from '@/hooks/useTemplates';
 import { GENAI_ENABLED, useOpenGunnyBot } from '@/genai';
 import { savedLetterTitle } from '@/lib/draft-title';
 
@@ -258,6 +258,10 @@ export function HeaderActions({
   const buttonClass = (baseClass: string) => cn(baseClass, className ? "text-secondary-foreground hover:text-primary hover:bg-white/10" : "text-muted-foreground hover:text-foreground");
 
   const [isTemplateOpen, setIsTemplateOpen] = React.useState(false);
+  React.useEffect(() => onOpenInvestigationTemplates(() => {
+    setCategory('investigations');
+    setIsTemplateOpen(true);
+  }), [setCategory]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
 

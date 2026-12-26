@@ -25,6 +25,7 @@
  * - a keyless copy written before this scheme migrates on first read.
  */
 
+import { projectDocument } from '@/lib/investigation-report';
 import {
   openDb, txDone, SETTINGS_STORE,
   workingCopyDocIdFor, LEGACY_WORKING_COPY_SESSION_ID,
@@ -382,7 +383,7 @@ export function isRecoverable(copy: WorkingCopy | null): copy is WorkingCopy {
     return [dd1561MemberName, dd1561Edipi, dd1561FsaType, dd1561DependentAddresses].some((v) => String(v ?? '').trim() !== '');
   }
   const hasSubject = Boolean((copy.formData.subj ?? '').trim());
-  const hasBody = (copy.paragraphs ?? []).some((p) => p.content.trim());
+  const hasBody = projectDocument({ formData: copy.formData, paragraphs: copy.paragraphs ?? [], enclosures: [] }).paragraphs.some((p) => p.content.trim());
   const hasParties = Boolean((copy.formData.from ?? '').trim() || (copy.formData.to ?? '').trim());
   return hasSubject || hasBody || hasParties;
 }

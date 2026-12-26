@@ -14,6 +14,18 @@ export interface Template {
   url: string;
 }
 
+const BROWSE_INVESTIGATIONS = 'semperscribe:browse-investigations';
+
+/** Opens Browse Templates with the Investigations filter on, from anywhere in the editor. */
+export function openInvestigationTemplates() {
+  window.dispatchEvent(new Event(BROWSE_INVESTIGATIONS));
+}
+
+export function onOpenInvestigationTemplates(listener: () => void): () => void {
+  window.addEventListener(BROWSE_INVESTIGATIONS, listener);
+  return () => window.removeEventListener(BROWSE_INVESTIGATIONS, listener);
+}
+
 interface UseTemplatesProps {
   documentType?: string;
   currentUnitCode?: string;

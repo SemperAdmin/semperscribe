@@ -2,6 +2,8 @@
 
 import { ParagraphData, FormData, SavedLetter } from '@/types';
 import type { SamePageStatus } from '@/lib/same-page-host';
+import { InvestigationSections } from '@/components/investigation/InvestigationSections';
+import { reportOf, type InvestigationReport } from '@/lib/investigation-report';
 import { DocumentFeatures, DOCUMENT_TYPES } from '@/lib/schemas';
 import { pickerDefinitionFor } from '@/lib/document-type-options';
 import { DynamicForm } from '@/components/ui/DynamicForm';
@@ -108,6 +110,8 @@ interface DocumentLayoutProps {
   onUpdateEnclosureTitle: (key: string, title: string) => void;
   onMoveEnclosureRow: (key: string, direction: -1 | 1) => void;
   onClearEnclosureRows: () => void;
+  /** Files are keyed by enclosure id. */
+  onInvestigationReportChange: (next: InvestigationReport, files?: ReadonlyMap<string, import('@/lib/enclosure-rows').EnclosureAttachment>) => void;
   onBindEnclosureFile: (rowKey: string, attachment: import('@/lib/enclosure-rows').EnclosureAttachment) => void;
   onUnbindEnclosureFile: (rowKey: string) => void;
   attachmentCoverPages?: boolean;
@@ -172,6 +176,7 @@ export function DocumentLayout({
   onClearEnclosureRows,
   onBindEnclosureFile,
   onUnbindEnclosureFile,
+  onInvestigationReportChange,
   attachmentCoverPages,
   onAttachmentCoverPagesChange,
   onDocumentTypeChange,
@@ -329,6 +334,16 @@ export function DocumentLayout({
                 defaultValues={formData}
               />
             </div>
+          )}
+
+          {formData.documentType === 'investigation-report' && (
+            <InvestigationSections
+              report={reportOf(formData)}
+              rows={enclosureRows}
+              files={enclosureFiles}
+              onChange={onInvestigationReportChange}
+              onUnbindFile={onUnbindEnclosureFile}
+            />
           )}
 
           {/* PG11-1: remarks columns with the right-column template
