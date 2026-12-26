@@ -23,6 +23,11 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- Turning on Classification Markings for an information, position or decision paper no longer makes the PDF export fail or drops the marking in Word.
+- Staffing papers have one classification control, the Classification Markings panel. The separate dropdown could reset a CUI marking to UNCLASSIFIED on the next edit to the form. Papers saved with the dropdown keep their marking, and one saved as CUI now prints the CUI designation block to fill in.
+- Staffing papers carry their marking at the top and bottom of every page, in the PDF and in Word. Later pages had gaps in both.
+- The Prepared by block sits at the foot of the last page in both exports, and moves to a new page rather than printing over the text.
+- In Word a recommendation stays on the same page as its decision block, as it does in the PDF.
 - Word exports are US Letter. No page size was set, so letters, papers and directives came out on A4 and wrapped and paged differently from the PDF.
 - Blank lines in Word exports are full 12 point lines, so spacing matches the PDF. They were 10 point. The letterhead, continuation header and heading gaps now sit where the PDF puts them.
 - Information, position and decision papers in Word carry the originator code, date, references and enclosures or tabs. They were left out.

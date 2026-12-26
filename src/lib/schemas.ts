@@ -2466,7 +2466,8 @@ export const StaffingPaperSchema = z.object({
   drafterPhone: z.string().min(1, "Phone Extension is required"),
   drafterService: z.string().optional(),
   drafterAgency: z.string().optional(),
-  classification: z.string().optional(),
+  // The Classification Markings settings, or the bare word older papers hold.
+  classification: z.union([z.string(), z.looseObject({})]).optional(),
   // Approver fields (Position/Decision Papers)
   approverName: z.string().optional(),
   approverRank: z.string().optional(),
@@ -2487,21 +2488,9 @@ const StaffingPaperFields: FieldDefinition[] = [
     className: 'col-span-full',
     description: 'Routing and decision options for Position/Decision Papers'
   },
-  {
-    name: 'classification',
-    label: 'Classification',
-    type: 'select',
-    options: [
-      { label: 'UNCLASSIFIED', value: 'UNCLASSIFIED' },
-      { label: 'CUI', value: 'CUI' },
-      { label: 'CONFIDENTIAL', value: 'CONFIDENTIAL' },
-      { label: 'SECRET', value: 'SECRET' },
-      { label: 'TOP SECRET', value: 'TOP SECRET' },
-    ],
-    defaultValue: 'UNCLASSIFIED',
-    className: 'md:col-span-1',
-    description: 'Required for Information Paper'
-  },
+  // No classification field here. The Classification Markings panel owns the
+  // value, and a second control in this form would write its own stale copy
+  // over the panel's on the next edit to any other field.
   {
     name: 'subj',
     label: 'Subject',

@@ -120,15 +120,33 @@ export function cuiBlockLines(config: ClassificationConfig): string[] {
   return lines;
 }
 
-/** Reads the config off the loose FormData bag, defaulting to off. */
+/**
+ * Reads the config off the loose FormData bag, defaulting to off. Staffing
+ * papers and their templates used to store a bare word in the same field.
+ * Any word above UNCLASSIFIED reads as that level switched on, so an older
+ * paper keeps its marking and the panel shows it.
+ */
 export function getClassification(formData: FormData): ClassificationConfig {
-  const raw = formData.classification as Partial<ClassificationConfig> | undefined;
+  const raw = formData.classification as Partial<ClassificationConfig> | string | undefined;
   if (!raw) return DEFAULT_CLASSIFICATION;
+  if (typeof raw === 'string') {
+    const level = normalizeLevel(raw) || DEFAULT_CLASSIFICATION.level;
+    return { ...DEFAULT_CLASSIFICATION, level, enabled: levelRank(level) > 0, customLevels: levelRank(level) > 1 };
+  }
   return {
     ...DEFAULT_CLASSIFICATION,
     ...raw,
     cui: { ...DEFAULT_CLASSIFICATION.cui, ...(raw.cui ?? {}) },
   };
+}
+
+/**
+ * The marking a staffing paper carries at the top and bottom of every
+ * page. Papers are always marked: UNCLASSIFIED with the engine off.
+ */
+export function paperMarking(formData: FormData): string {
+  const config = getClassification(formData);
+  return config.enabled ? bannerText(config) : DEFAULT_CLASSIFICATION.level;
 }
 
 /** Effective portion level for a paragraph (falls back to the banner). */
