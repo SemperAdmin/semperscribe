@@ -497,6 +497,10 @@ export function getExportFilename(formData: FormData, extension: 'pdf' | 'docx' 
     return `${type} - ${subject}.${extension}`;
   }
 
+  if (formData.documentType === 'investigation-report') {
+    return `Investigation Report - ${subject}.${extension}`;
+  }
+
   // Default Basic Letter
   return `Letter ${ssic} - ${subject}.${extension}`;
 }
@@ -881,6 +885,7 @@ export function resolveDistributionStatement(formData: FormData): string {
  */
 const UNIT_SUB_NAME_TYPES = new Set([
   'basic', 'multiple-address', 'endorsement', 'moa', 'mou',
+  'investigation-report',
 ]);
 
 export function supportsUnitSubName(documentType: string | undefined): boolean {

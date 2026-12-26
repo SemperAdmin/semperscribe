@@ -1,3 +1,4 @@
+import { projectDocument } from '@/lib/investigation-report';
 import { ParagraphData, FormData } from '@/types';
 import { DOCUMENT_TYPES, PdfPipeline } from '@/lib/schemas';
 import type { CoordinationPageData } from '@/services/pdf/coordinationPageGenerator';
@@ -87,12 +88,13 @@ async function generateStandardPdf(ctx: PdfBuildContext): Promise<Blob> {
     return new Blob([new Uint8Array(endorsed.bytes)], { type: 'application/pdf' });
   }
   const { generateBasePDFBlob } = await import('@/lib/pdf-generator');
-  const paragraphsToRender = mergeAdminSubsections(ctx.paragraphs, ctx.formData.adminSubsections);
+  const projected = projectDocument({ formData: ctx.formData, paragraphs: ctx.paragraphs, enclosures: ctx.enclosures });
+  const paragraphsToRender = mergeAdminSubsections(projected.paragraphs, ctx.formData.adminSubsections);
   return generateBasePDFBlob(
     ctx.formData,
     ctx.vias,
     ctx.references,
-    ctx.enclosures,
+    projected.enclosures,
     ctx.copyTos,
     paragraphsToRender,
     ctx.distList || []

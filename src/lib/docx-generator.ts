@@ -1,3 +1,5 @@
+import { sectionHeadingAt } from '@/lib/citation';
+import { projectDocument } from '@/lib/investigation-report';
 import {
   Document,
   Packer,
@@ -105,7 +107,8 @@ export async function generateDocxBlob(
     const { useVolumeStore } = await import('@/store/volumeStore');
     return generateVolumeDocx(useVolumeStore.getState().doc);
   }
-  const parts = await buildDocxParts(formData, vias, references, enclosures, copyTos, paragraphs, distList);
+  const projected = projectDocument({ formData, paragraphs, enclosures });
+  const parts = await buildDocxParts(formData, vias, references, projected.enclosures, copyTos, projected.paragraphs, distList);
   const doc = new Document({ sections: [parts.section, ...parts.structuralSections] });
   return Packer.toBlob(doc);
 }
@@ -1292,6 +1295,16 @@ async function buildDocxParts(
       : undefined;
 
   paragraphsWithContent.forEach((p, index) => {
+    const sectionHeading = sectionHeadingAt(paragraphsWithContent, index);
+    if (sectionHeading) {
+        bodyParagraphs.push(new Paragraph({
+            children: [new TextRun({ text: sectionHeading, font, size: FONT_SIZE_BODY, underline: {} })],
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            spacing: { after: 240 },
+        }));
+    }
+
     // Custom handling for Position/Decision Paper Multiple Recs - Paragraph 4
     // Gate matches the preview exactly: the TITLE decides, never the
     // position. The old "index === 3" clause hijacked whatever the 4th

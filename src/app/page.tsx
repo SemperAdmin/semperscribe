@@ -24,6 +24,9 @@ import type { ValidationIssue } from '@/lib/letter-validators';
 import { configureConsole, debugUserAction, debugFormChange } from '@/lib/console-utils';
 import { DOCUMENT_TYPES } from '@/lib/schemas';
 import { resolvePickerType, pickerTypeFor } from '@/lib/document-type-options';
+import {
+  alignRows, INVESTIGATION_REPORT_TYPE, projectDocument, reportFromRows, reportOf, rowsForReport, type InvestigationReport,
+} from '@/lib/investigation-report';
 import { resolveHostBytes } from '@/lib/same-page-host';
 import { emptySamePagePart } from '@/lib/same-page-composite';
 import { generatePdfForDocType } from '@/services/export/pdfPipelineService';
@@ -195,6 +198,12 @@ function NavalLetterGeneratorInner() {
       return reconcileRows(prevRows, titles);
     });
   }, []);
+
+  // Undo puts rows back with their files. A file deleted since then is
+  // gone, so its row returns unbound rather than pointing at nothing.
+  const restoreEnclosureRows = useCallback((rows: EnclosureRow[]) => {
+    setEnclosureRows(rows.map(r => (r.fileId && !enclosureFiles.has(r.fileId) ? { ...r, fileId: undefined } : r)));
+  }, [enclosureFiles]);
 
   // ENC: restores rows + files from a saved document or recovery copy.
   // Files resolve by fileId (sibling saves of one session share bytes);
@@ -651,8 +660,23 @@ function NavalLetterGeneratorInner() {
       newParagraphs = paragraphs;
     }
 
+    // The report owns its enclosures. A first visit adopts the ones on
+    // screen, files included; a return visit matches them back by title.
+    let investigationReport = formData.investigationReport as InvestigationReport | undefined;
+    if (newType === INVESTIGATION_REPORT_TYPE && formData.documentType !== INVESTIGATION_REPORT_TYPE) {
+      if (investigationReport) {
+        setEnclosureRows(rowsForReport(enclosureRows, reportOf(formData)));
+      } else {
+        const adopted = reportFromRows(enclosureRows);
+        investigationReport = adopted.report;
+        setEnclosureRows(adopted.rows);
+      }
+      if (!references.some(r => r.trim())) setReferences(['JAGINST 5800.7G (JAGMAN), Chapter II']);
+    }
+
     setFormData(prev => ({
       ...prev,
+      ...(newType === INVESTIGATION_REPORT_TYPE ? { investigationReport, ssic: prev.ssic || '5830' } : {}),
       // A fresh DD 1561 starts from createDd1561Defaults (one empty TDY row,
       // one empty ship segment, nothing answered); keys already entered stay.
       ...(newType === 'dd1561' ? missingDd1561Defaults(prev as Record<string, unknown>) : {}),
@@ -1073,7 +1097,7 @@ function NavalLetterGeneratorInner() {
    * because the app puts those there before the user has done anything.
    */
   const documentHasContent =
-    paragraphs.some(p => p.content.trim() !== '') ||
+    projectDocument({ formData, paragraphs, enclosures }).paragraphs.some(p => p.content.trim() !== '') ||
     [formData.ssic, formData.subj, formData.from, formData.to]
       .some(value => typeof value === 'string' && value.trim() !== '');
 
@@ -1252,7 +1276,7 @@ function NavalLetterGeneratorInner() {
   const letterHistory = useUndoHistory({
     formData, paragraphs, vias, references, enclosures, copyTos, distList,
     setFormData, setParagraphs, setVias, setReferences, setEnclosures, setCopyTos, setDistList,
-    setFormKey,
+    setFormKey, enclosureRows, restoreEnclosureRows,
   });
   // A Volume keeps its own document and history in useVolumeStore; route the
   // header Undo/Redo and Ctrl+Z / Ctrl+Y there while a Volume is open.
@@ -1335,6 +1359,10 @@ function NavalLetterGeneratorInner() {
     if (oldFileId) {
       fileDeleteIfOwnedBy(oldFileId, workingCopyDocId).catch((error) => console.error('Enclosure file delete failed', error));
     }
+    persistEnclosureFile(attachment);
+  };
+
+  const persistEnclosureFile = (attachment: EnclosureAttachment) => {
     // ENC: write-through - the file survives a crash before Save. A
     // failed persist keeps the in-memory binding (export still works)
     // and says so.
@@ -1354,6 +1382,18 @@ function NavalLetterGeneratorInner() {
         variant: 'destructive',
       });
     });
+  };
+
+  // The report, its rows and any new files change together, so one undo
+  // reverses the whole step.
+  const handleInvestigationReportChange = (next: InvestigationReport, files: ReadonlyMap<string, EnclosureAttachment> = new Map()) => {
+    const before = reportOf(formData);
+    setFormData(prev => ({ ...prev, investigationReport: next }));
+    setEnclosureRows(prev => alignRows(prev, before, next, new Map([...files].map(([id, file]) => [id, file.id]))));
+    if (files.size > 0) {
+      setEnclosureFiles(prev => new Map([...prev, ...[...files.values()].map((file) => [file.id, file] as const)]));
+      files.forEach(persistEnclosureFile);
+    }
   };
 
   // R5: apply fixer output through the normal setters, so one fix is
@@ -1592,6 +1632,7 @@ function NavalLetterGeneratorInner() {
         onClearEnclosureRows={handleClearEnclosureRows}
         onBindEnclosureFile={handleBindEnclosureFile}
         onUnbindEnclosureFile={handleUnbindEnclosureFile}
+        onInvestigationReportChange={handleInvestigationReportChange}
         attachmentCoverPages={attachmentCoverPages}
         onAttachmentCoverPagesChange={setAttachmentCoverPages}
         comments={comments}
@@ -1615,7 +1656,7 @@ function NavalLetterGeneratorInner() {
         open={showProofreadModal}
         onOpenChange={setShowProofreadModal}
         formData={formData}
-        paragraphs={paragraphs}
+        paragraphs={projectDocument({ formData, paragraphs, enclosures }).paragraphs}
         enclosures={enclosures}
         references={references}
         vias={vias}

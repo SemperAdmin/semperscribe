@@ -1,8 +1,9 @@
 /** The Investigations filter spans document types, so it lists every letter whatever is open. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { HeaderActions } from '@/components/layout/HeaderActions';
+import { openInvestigationTemplates } from '@/hooks/useTemplates';
 
 const INDEX = [
   { id: 'mfr-1', title: 'Memorandum for the Record', documentType: 'mfr', url: '/m.nldp' },
@@ -35,5 +36,11 @@ describe('Investigations filter', () => {
     expect(screen.getByRole('switch', { name: /Matches this document type/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('switch', { name: 'Investigations' }));
     expect(label()).toContain('Showing 1 of 3');
+  });
+
+  it('opens already filtered from the report editor', async () => {
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    act(() => openInvestigationTemplates());
+    await waitFor(() => expect(label()).toBe('Showing 2 of 3, investigations only.'));
   });
 });

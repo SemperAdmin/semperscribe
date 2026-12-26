@@ -86,6 +86,8 @@ export interface ParagraphData {
   isMandatory?: boolean;
   /** P2: portion marking level (e.g. 'CUI'); absent = banner default. */
   marking?: string;
+  /** Centered heading this paragraph sits under. Numbering restarts when it changes. */
+  section?: string;
 }
 
 export type EndorsementLevel = 'FIRST' | 'SECOND' | 'THIRD' | 'FOURTH' | 'FIFTH' | 'SIXTH' | 'SEVENTH' | 'EIGHTH' | 'NINTH' | 'TENTH' | '';

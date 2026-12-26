@@ -1,6 +1,7 @@
 'use client';
 
 import { stripCitationPrefix, stripCitationPrefixes } from '@/lib/citation-prefix';
+import { newRow } from '@/lib/enclosure-rows';
 import { useCallback } from 'react';
 import { FormData, ParagraphData, ValidationState } from '@/types';
 import { generateShareableUrl, generateEncryptedShareUrl, copyToClipboard, ShareableState } from '@/lib/url-state';
@@ -135,23 +136,30 @@ export function useImportExport(deps: ImportExportDeps) {
       // P6-9: start from the blank default, not the previous document.
       setFormData(prev => ({ ...(blankFormData ? blankFormData(prev) : prev), ...formDataToMerge }));
 
-      if (incomingParagraphs) setParagraphs(incomingParagraphs);
-      if (incomingVias) setVias(incomingVias);
+      // An import replaces the document, so a list it leaves out (most form
+      // templates carry none) is blank, never the previous document's.
+      setParagraphs(incomingParagraphs ?? [{ id: 1, level: 1, content: '', acronymError: '' }]);
+      setVias(incomingVias ?? ['']);
       // A hand-typed "(a) " or "Encl (1) " in a loaded or imported list
       // would print twice beside the app's own lettering. Every load path
       // (file, draft, template, share link, Word/PDF import) lands here.
-      if (incomingReferences) setReferences(stripCitationPrefixes(incomingReferences));
-      if (incomingEnclosures) setEnclosures(stripCitationPrefixes(incomingEnclosures));
-      if (incomingCopyTos) setCopyTos(incomingCopyTos);
+      setReferences(stripCitationPrefixes(incomingReferences ?? ['']));
+      setEnclosures(stripCitationPrefixes(incomingEnclosures ?? ['']));
+      setCopyTos(incomingCopyTos ?? ['']);
       // Canonical exports tuck distList inside formData; the ad-hoc
       // legacy shape carried it at the data level. Accept both.
       const distListIn = data.distList ?? formDataToMerge.distList;
-      if (distListIn) setDistList(toStrings(distListIn)!);
+      setDistList(toStrings(distListIn) ?? ['']);
       if ('distList' in formDataToMerge) delete formDataToMerge.distList;
       // ENC: bindings override the plain title reconcile above.
       if (data.enclosureBindings && onEnclosureBindings) {
         onEnclosureBindings(data.enclosureBindings.map((b: { title?: unknown }) =>
           typeof b?.title === 'string' ? { ...b, title: stripCitationPrefix(b.title) } : b));
+      } else if (onEnclosureBindings) {
+        // A template or .nldp carries titles only. Without this, the files
+        // of the document being replaced stayed attached by position and
+        // went out inside the new one.
+        onEnclosureBindings(stripCitationPrefixes(incomingEnclosures ?? []).map((title) => newRow(title)));
       }
 
       // 1.2: Volume travels as its own payload (see nldp-format.ts) since

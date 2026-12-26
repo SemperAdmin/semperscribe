@@ -26,11 +26,16 @@ function countSiblingPosition(
 ): number {
     const { level } = paragraph;
 
+    // Numbering restarts where the section changes. Documents without
+    // sections have one, starting at 0.
+    let sectionStart = index;
+    while (sectionStart > 0 && allParagraphs[sectionStart - 1].section === paragraph.section) sectionStart--;
+
     // Find the list of siblings at the same level that belong to the same parent.
-    let listStartIndex = 0;
+    let listStartIndex = sectionStart;
     if (level > 1) {
         // Search backwards from the current paragraph to find the parent.
-        for (let i = index - 1; i >= 0; i--) {
+        for (let i = index - 1; i >= sectionStart; i--) {
             if (allParagraphs[i].level < level) {
                 listStartIndex = i + 1;
                 break;
@@ -55,6 +60,12 @@ function countSiblingPosition(
     }
 
     return count === 0 ? 1 : count;
+}
+
+/** The centered heading printed above paragraph `index`, when it opens a section. */
+export function sectionHeadingAt(paragraphs: readonly ParagraphData[], index: number): string | undefined {
+  const { section } = paragraphs[index];
+  return section && section !== paragraphs[index - 1]?.section ? section : undefined;
 }
 
 /** Options that alter the citation scheme for specific document types. */

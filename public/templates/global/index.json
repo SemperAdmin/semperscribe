@@ -809,5 +809,13 @@
     "description": "Judge Advocate Division Awards Program — a faithful transcription of the published Volume, for placement verification against the source PDF.",
     "documentType": "volume",
     "url": "/templates/global/mco-5800-16-volume-17-verification.nldp"
+  },
+  {
+    "id": "investigation-report",
+    "title": "Investigation Report",
+    "description": "A starter command investigation report with one of everything. Based on the JAGMAN sample at A-2-e.",
+    "documentType": "investigation-report",
+    "category": "investigations",
+    "url": "/templates/global/investigation-report.nldp"
   }
 ]

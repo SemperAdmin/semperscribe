@@ -20,7 +20,7 @@ import { ranks } from '@/lib/ranks';
 const NAVAL_SIG_TYPES = new Set([
   'basic', 'multiple-address', 'endorsement', 'mco', 'bulletin',
   'secnav-instruction', 'secnav-notice', 'change-transmittal',
-  'from-to-memo', 'letterhead-memo', 'mfr',
+  'from-to-memo', 'letterhead-memo', 'mfr', 'investigation-report',
 ]);
 
 /** Recognized delegation-authority phrases (case-insensitive prefix). */

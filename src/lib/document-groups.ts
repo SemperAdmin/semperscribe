@@ -8,8 +8,8 @@
  * Sidebar.tsx as text and fails when the two disagree, so this copy
  * cannot drift silently.
  *
- * Groups 1 to 9 are the sidebar accordion items. AMHS Message renders
- * as a standalone button after the accordion and is listed as group 10
+ * Groups 1 to 10 are the sidebar accordion items. AMHS Message renders
+ * as a standalone button after the accordion and is listed as group 11
  * so every sidebar type has a group. The same-page endorsement is a picker option of the
  * `endorsement` type, not a type id, so it is not listed.
  *
@@ -34,5 +34,6 @@ export const DOCUMENT_GROUPS: readonly DocumentGroup[] = [
   { key: 'forms', label: 'Forms', typeIds: ['aa-form', 'page11', 'navmc10922', 'navmc10132', 'navmc11106', 'dd1561', 'dd368', 'tla-packet'] },
   { key: 'counseling-worksheets', label: 'Counseling Worksheets', typeIds: ['counseling'] },
   { key: 'technical-publication', label: 'Technical Publication', typeIds: ['i-type'] },
+  { key: 'investigations', label: 'Investigations', typeIds: ['investigation-report'] },
   { key: 'amhs', label: 'AMHS Message', typeIds: ['amhs'] },
 ];

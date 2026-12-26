@@ -136,3 +136,36 @@ describe('handleCopyAMHS (P6-10)', () => {
     expect(result.current.toast).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(/copied/i) }));
   });
 });
+
+describe('enclosure files', () => {
+  it('do not carry over from the open document into one that brings none', () => {
+    const onEnclosureBindings = vi.fn();
+    const noop = vi.fn();
+    const { result } = renderHook(() => useImportExport({
+      formData: blank('basic'), setFormData: noop, paragraphs: [], setParagraphs: noop, vias: [], setVias: noop,
+      references: [], setReferences: noop, enclosures: [], setEnclosures: noop, copyTos: [], setCopyTos: noop,
+      distList: [], setDistList: noop, setFormKey: noop, setValidation: noop, savedLetters: [], toast: noop,
+      onEnclosureBindings,
+    } as unknown as Parameters<typeof useImportExport>[0]));
+
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'basic' }, enclosures: ['(1) Duty log', 'Photo'] } }));
+
+    const rows = onEnclosureBindings.mock.calls[0]?.[0] as { key: string; title: string; fileId?: string }[];
+    expect(rows.map((r) => [r.title, r.fileId])).toEqual([['Duty log', undefined], ['Photo', undefined]]);
+
+    // Most form templates have no lists at all.
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'navmc10922' } } }));
+    expect(onEnclosureBindings.mock.calls[1]?.[0]).toEqual([]);
+  });
+
+  it('resets every list the incoming document leaves out', () => {
+    const lists = { setParagraphs: vi.fn(), setVias: vi.fn(), setReferences: vi.fn(), setEnclosures: vi.fn(), setCopyTos: vi.fn(), setDistList: vi.fn() };
+    const { result } = renderHook(() => useImportExport({
+      ...lists, formData: blank('basic'), setFormData: vi.fn(), setFormKey: vi.fn(), setValidation: vi.fn(), savedLetters: [], toast: vi.fn(),
+    } as unknown as Parameters<typeof useImportExport>[0]));
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'navmc10922' } } }));
+    const { setParagraphs, ...rest } = lists;
+    expect(setParagraphs).toHaveBeenCalledWith([{ id: 1, level: 1, content: '', acronymError: '' }]);
+    for (const set of Object.values(rest)) expect(set).toHaveBeenCalledWith(['']);
+  });
+});

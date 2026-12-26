@@ -25,6 +25,7 @@
 const WORKSHEET_NAMES: Record<string, string> = {
   counseling: 'Counseling Worksheet',
   'tla-packet': 'TLA Packet',
+  'investigation-report': 'Investigation Report',
 };
 
 /** The line under the panel's title. Says what leaves the browser from here. */

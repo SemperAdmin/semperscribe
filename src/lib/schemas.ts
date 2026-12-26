@@ -92,7 +92,8 @@ export type DocumentCategory =
   | 'external-executive'
   | 'amhs'
   | 'dla-correspondence'
-  | 'counseling-worksheets';
+  | 'counseling-worksheets'
+  | 'investigations';
 
 export interface DocumentFeatures {
   // Section visibility
@@ -3901,6 +3902,33 @@ export const TlaPacketDefinition: DocumentTypeDefinition = {
   ],
 };
 
+// --- Investigation Report (JAGINST 5800.7G, 0208 and A-2-e) ---
+//
+// The header is the standard letter's. The report itself lives in
+// formData.investigationReport (src/lib/investigation-report.ts) and is
+// edited by src/components/investigation. It is left out of this schema's
+// fields on purpose: DynamicForm must never write to it.
+export const InvestigationReportSchema = BasicLetterSchema.extend({
+  documentType: z.literal('investigation-report'),
+});
+
+export const InvestigationReportDefinition: DocumentTypeDefinition = {
+  id: 'investigation-report',
+  name: 'Investigation Report',
+  description:
+    'A JAGMAN command investigation report: preliminary statement, findings of fact, opinions and recommendations, with enclosures cited and numbered for you.',
+  icon: '🔎',
+  schema: InvestigationReportSchema,
+  features: {
+    ...STANDARD_LETTER_FEATURES,
+    // The report owns both lists.
+    showEnclosures: false,
+    showParagraphs: false,
+    category: 'investigations',
+  },
+  sections: BasicLetterDefinition.sections,
+};
+
 export const DOCUMENT_TYPES: Record<string, DocumentTypeDefinition> = {
   basic: BasicLetterDefinition,
   'multiple-address': MultipleAddressLetterDefinition,
@@ -3935,4 +3963,5 @@ export const DOCUMENT_TYPES: Record<string, DocumentTypeDefinition> = {
   'dla-memorandum': DLAMemorandumDefinition,
   'dla-business-letter': DLABusinessLetterDefinition,
   'i-type': ITypeDefinition,
+  'investigation-report': InvestigationReportDefinition,
 };

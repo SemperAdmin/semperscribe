@@ -58,7 +58,7 @@ import { getClassification, bannerText, needsCuiBlock, cuiBlockLines, portionPre
 import { resolveBodyFont, resolveHeaderType, isSecnavDirective } from '@/lib/font-policy';
 import { getHeadingStyle } from '@/lib/heading-policy';
 import type { ParagraphIndentSpec } from '@/lib/indent-engine';
-import { generateDisplayCitation } from '@/lib/citation';
+import { generateDisplayCitation, sectionHeadingAt } from '@/lib/citation';
 import { refLetterAt, startingRefLetterFor, startingEnclosureNumberFor } from '@/lib/reference-letters';
 import { isSamePageBlockRender, omitsIdentification, endorsementLineText } from '@/lib/same-page-endorsement';
 
@@ -1791,7 +1791,8 @@ export function NavalLetterPDF({
                  );
              }
 
-            return (
+            const sectionHeading = sectionHeadingAt(paragraphsWithContent, i);
+            const item = (
             <ParagraphItem
               key={p.id}
               paragraph={p}
@@ -1809,6 +1810,17 @@ export function NavalLetterPDF({
               isLast={!!relativeSpecs && i === paragraphsWithContent.length - 1}
             />
           );
+            if (!sectionHeading) return item;
+            // minPresenceAhead keeps the heading off the bottom of a page
+            // unless two lines of its first paragraph follow it.
+            return (
+              <React.Fragment key={p.id}>
+                <Text minPresenceAhead={42} style={{ textAlign: 'center', textDecoration: 'underline', marginBottom: PDF_SPACING.paragraph }}>
+                  {sectionHeading}
+                </Text>
+                {item}
+              </React.Fragment>
+            );
           })}
         </View>
 
