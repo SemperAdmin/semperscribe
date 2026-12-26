@@ -111,6 +111,8 @@ export function sanitizePdfActions(doc: PDFDocument): number {
   if (form instanceof PDFDict && form.delete(PDFName.of('XFA'))) removed += 1;
 
   // Form fields, bookmarks and anything else holding an action.
+  // References are not followed, so objects that point at each other cannot
+  // loop: each is visited once by the loop below.
   const clean = (value: unknown): void => {
     if (value instanceof PDFStream) return clean(value.dict);
     if (value instanceof PDFArray) return value.asArray().forEach(clean);

@@ -237,4 +237,17 @@ describe('which actions survive', () => {
     sanitizePdfActions(doc);
     expect(doc.catalog.has(PDFName.of('URI'))).toBe(false);
   });
+
+  it('a file whose objects point at each other is cleaned, not looped over', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    const ctx = doc.context;
+    const js = () => ctx.obj({ S: 'JavaScript', JS: PDFString.of('app.alert(1)') });
+    const [parent, kid] = [ctx.nextRef(), ctx.nextRef()];
+    ctx.assign(parent, ctx.obj({ Kids: [kid], Self: parent, AA: { K: js() } }));
+    ctx.assign(kid, ctx.obj({ Parent: parent, A: js() }));
+    doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [parent] }));
+    const loaded = await PDFDocument.load(await doc.save());
+    expect(sanitizePdfActions(loaded)).toBe(2);
+  });
 });
