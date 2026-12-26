@@ -41,7 +41,9 @@ async function word(form: FormData, body: ParagraphData[]) {
   const part = async (tag: string, type: string) => {
     const id = new RegExp(`<w:${tag}Reference[^>]*w:type="${type}"[^>]*>`).exec(xml)?.[0].match(/r:id="([^"]+)"/)?.[1];
     const target = new RegExp(`<Relationship [^>]*Id="${id}"[^>]*>`).exec(rels)?.[0].match(/Target="([^"]+)"/)?.[1];
-    return zip.file(`word/${target}`)!.async('string');
+    const file = target && zip.file(`word/${target}`);
+    if (!file) throw new Error(`Missing from the Word file: ${type} ${tag}`);
+    return file.async('string');
   };
   return { xml, firstHeader: await part('header', 'first'), header: await part('header', 'default'), firstFooter: await part('footer', 'first'), footer: await part('footer', 'default') };
 }
@@ -62,7 +64,10 @@ describe.each([['template word', 'UNCLASSIFIED', 'UNCLASSIFIED'], ['older word',
 
   it.each(PAPERS)('%s: Word marks every page once at the top and once at the bottom', async (type) => {
     const w = await word(paper(type, { classification }), long);
-    expect(marks(w.xml, mark) + marks(w.firstHeader, mark), 'page 1 top').toBe(1);
+    // Page 1 carries its top marking as the first line of the body.
+    expect(/<w:t[ >][^<]*/.exec(w.xml)?.[0].replace(/<[^>]*>/, ''), 'page 1 top').toBe(mark);
+    expect(marks(w.xml, mark), 'page 1 top, once').toBe(1);
+    expect(marks(w.firstHeader, mark), 'page 1 header').toBe(0);
     expect(marks(w.header, mark), 'later pages, top').toBe(1);
     expect(marks(w.firstFooter, mark), 'page 1 bottom').toBe(1);
     expect(marks(w.footer, mark), 'later pages, bottom').toBe(1);
