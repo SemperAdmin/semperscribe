@@ -138,3 +138,18 @@ describe('Batch Generate import', () => {
     expect(csv.rows).toEqual([{ NAME: 'DOE', EDIPI: '1234567890' }]);
   });
 });
+
+describe('a cell reference no Excel sheet can hold', () => {
+  // XFD is Excel's last column. The reader sizes each row by its last
+  // column, so "ZZZZZZ2" in a one-kilobyte file exhausted memory.
+  it('is refused, and the last real column is not', async () => {
+    const row = (ref: string) => '<row r="1"><c r="A1" t="str"><v>NAME</v></c></row><row r="2"><c r="A2" t="str"><v>DOE</v></c>'
+      + `<c r="${ref}2" t="str"><v></v></c></row>`;
+    expect((await parseXlsx(await workbook(row('XFD')))).rows).toEqual([{ NAME: 'DOE' }]);
+    for (const ref of ['XFE', '']) {
+      const bad = await parseXlsx(await workbook(row(ref)));
+      expect(bad.rows).toEqual([]);
+      expect(bad.errors).toEqual([expect.stringMatching(/cell reference/)]);
+    }
+  });
+});

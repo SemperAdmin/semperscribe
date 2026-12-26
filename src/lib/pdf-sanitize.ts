@@ -7,6 +7,7 @@
  * script, submits a form or opens a remote file, ride along into the
  * export. Every uploaded document goes through sanitizePdfActions
  * before its pages are copied: the catalog's /OpenAction and /AA go,
+ * the document-level scripts under /Names /JavaScript go,
  * every page's /AA goes, and an annotation whose action subtype is
  * one of the dangerous set loses its /A (the annotation itself stays,
  * so the page looks the same). A plain https /URI link survives.
@@ -71,6 +72,9 @@ export function sanitizePdfActions(doc: PDFDocument): number {
     doc.catalog.delete(AA);
     removed += 1;
   }
+
+  const names = doc.catalog.lookup(PDFName.of('Names'));
+  if (names instanceof PDFDict && names.delete(PDFName.of('JavaScript'))) removed += 1;
 
   for (const page of doc.getPages()) {
     if (page.node.has(AA)) {

@@ -247,7 +247,11 @@ export async function composeSamePage(
   const extent = await measureBlockExtent(blockPdfBytes);
 
   const { PDFDocument } = await import('pdf-lib');
+  const { sanitizePdfActions } = await import('@/lib/pdf-sanitize');
   const host = await PDFDocument.load(hostPdfBytes);
+  // The host may be an upload, and the result is that file with the block
+  // drawn on it, so its scripts and actions go here.
+  sanitizePdfActions(host);
   const hostPageIndex = host.getPageCount() - 1;
   const hostLastBaseline = await measureLastContent(hostPdfBytes, hostPageIndex);
 

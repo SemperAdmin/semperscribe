@@ -37,6 +37,8 @@ interface LivePreviewProps {
    * delegates here so one authority produces every downloaded file.
    */
   onDownloadExport?: () => void;
+  /** The sensitive-data prompt an export shows. Print waits for it and stops on false. */
+  onBeforePrint?: () => Promise<boolean>;
   /**
    * D.8 (UX audit finding 9): the required fields of the chosen type,
    * supplied only while the document is still untouched. Present means
@@ -82,13 +84,14 @@ export function PreviewEmptyState({ fields, documentType }: { fields: RequiredFi
   );
 }
 
-export function LivePreview({ className, previewUrl, previewBlob, previewKind = 'pdf', previewFieldValues, isLoading, onUpdatePreview, documentType = 'standard', downloadFileName, onDownloadExport, emptyStateFields, previewError }: LivePreviewProps) {
+export function LivePreview({ className, previewUrl, previewBlob, previewKind = 'pdf', previewFieldValues, isLoading, onUpdatePreview, documentType = 'standard', downloadFileName, onDownloadExport, onBeforePrint, emptyStateFields, previewError }: LivePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // R12 (USER_DRIVEN_ROADMAP): the Print and Download buttons were inert.
   // Print drives the same-origin blob iframe's own print dialog; Download
   // saves the preview blob under the export filename.
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    if (onBeforePrint && !(await onBeforePrint())) return;
     const frame = iframeRef.current;
     if (!frame) return;
     try {
@@ -138,7 +141,7 @@ export function LivePreview({ className, previewUrl, previewBlob, previewKind = 
              aria-label="Print preview"
              title="Print"
              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-             onClick={handlePrint}
+             onClick={() => void handlePrint()}
              disabled={!previewUrl || isLoading || previewKind === 'official-xfa'}
            >
              <Printer className="w-3.5 h-3.5" />

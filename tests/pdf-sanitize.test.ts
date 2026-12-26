@@ -8,8 +8,9 @@
  * (the annotation itself stays). A plain https link survives.
  */
 import { describe, it, expect } from 'vitest';
-import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, StandardFonts } from 'pdf-lib';
 import { sanitizePdfActions } from '@/lib/pdf-sanitize';
+import { composeSamePage } from '@/lib/same-page-endorsement';
 import { mergeAttachmentsIntoPdf, type MergeItem } from '@/lib/enclosure-attachments';
 
 /** A one-page PDF carrying every action the sanitizer must strip, plus one it must keep. */
@@ -139,5 +140,30 @@ describe('P4-4 sanitizePdfActions', () => {
     expect(found.annotSubtypes).toEqual(['URI']);
     expect(found.annotAA).toBe(0);
     expect(found.annotCount).toBe(5);
+  });
+});
+
+describe('an uploaded letter under a same-page endorsement', () => {
+  // The endorsement is drawn onto the uploaded file itself, so everything
+  // in that file reaches the export unless it is stripped.
+  async function letter(text: string, hostile: boolean): Promise<Uint8Array> {
+    const doc = hostile ? await PDFDocument.load(await hostilePdf()) : await PDFDocument.create();
+    const page = hostile ? doc.getPage(0) : doc.addPage([612, 792]);
+    page.drawText(text, { x: 72, y: 700, size: 12, font: await doc.embedFont(StandardFonts.TimesRoman) });
+    if (hostile) doc.addJavaScript('onload', 'app.alert(1)');
+    return doc.save();
+  }
+  const documentScripts = async (bytes: Uint8Array) =>
+    (await PDFDocument.load(bytes)).catalog.lookupMaybe(PDFName.of('Names'), PDFDict)?.has(PDFName.of('JavaScript')) ?? false;
+
+  it('carries no scripts or actions when the block fits on the page', async () => {
+    const host = await letter('Basic letter', true);
+    expect(await documentScripts(host)).toBe(true);
+    const result = await composeSamePage(host, await letter('Endorsement', false));
+    if (!result.fits) throw new Error(result.reason);
+    const found = await inspect(result.bytes);
+    expect([found.pageAA, found.catalogOpenAction, found.catalogAA, found.annotAA]).toEqual([false, false, false, 0]);
+    expect(found.annotSubtypes).toEqual(['URI']);
+    expect(await documentScripts(result.bytes)).toBe(false);
   });
 });

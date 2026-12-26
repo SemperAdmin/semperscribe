@@ -15,6 +15,8 @@ import type { CsvParseResult } from '@/lib/merge-utils';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 5000;
+/** Excel's own limit, column XFD. Rows are sized by their last column, so a reference past it can exhaust memory. */
+const MAX_COLUMNS = 16_384;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Built-in number formats that display a date (ECMA-376 Part 1, 18.8.30). */
@@ -140,6 +142,9 @@ export async function parseXlsx(data: ArrayBuffer): Promise<CsvParseResult> {
     for (const c of Array.from(row.children).filter(e => e.localName === 'c')) {
       const ref = c.getAttribute('r');
       const col = ref ? columnIndex(ref) : next;
+      if (col < 0 || col >= MAX_COLUMNS) {
+        return fail(`The roster has a cell reference Excel does not use ("${(ref ?? '').slice(0, 20)}"). Save it again from Excel and try again.`);
+      }
       values[col] = cellText(c);
       next = col + 1;
     }

@@ -19,6 +19,7 @@ import {
 } from '@/lib/document-library';
 import { putNavmc10132Base, navmc10132BaseFileIdOf } from '@/lib/navmc10132-base-file';
 import { backupDocument } from '@/lib/auto-backup';
+import { clearedForExport } from '@/lib/export-gate';
 import { runLetterValidators } from '@/lib/letter-validators';
 import type { ValidationIssue } from '@/lib/letter-validators';
 import { configureConsole, debugUserAction, debugFormChange } from '@/lib/console-utils';
@@ -1509,6 +1510,7 @@ function NavalLetterGeneratorInner() {
       isGeneratingPreview={isGeneratingPreview}
       onExportDocx={() => generateDocument('docx')}
       onGeneratePdf={() => generateDocument('pdf')}
+      onBeforePrint={() => clearedForExport({ formData, vias, references, enclosures, copyTos, paragraphs, distList })}
       onSave={saveLetter}
       paragraphs={paragraphs}
       onLoadDraft={handleLoadDraftFresh}
