@@ -7,7 +7,7 @@ Formats USMC correspondence and administrative documents to SECNAV M-5216.5 and 
 
 ## What it does
 
-- Provides 33 document types in 10 groups: standard letters, memorandums, staffing papers, external and executive correspondence, DLA correspondence, directives, forms, a counseling worksheet, technical publications and AMHS messages. The full list is in [docs/DOCUMENT-TYPES.md](docs/DOCUMENT-TYPES.md).
+- Provides 34 document types in 11 groups: standard letters, memorandums, staffing papers, external and executive correspondence, DLA correspondence, directives, forms, a counseling worksheet, technical publications, investigation reports and AMHS messages. The full list is in [docs/DOCUMENT-TYPES.md](docs/DOCUMENT-TYPES.md).
 - Shows a live PDF preview as you type, with a compliance-issue banner and a proofread checklist.
 - Exports PDF, DOCX and AMHS plain text, generates batches from a CSV (mail merge), and saves or loads NLDP data packages and shareable links.
 - Imports an existing Word or PDF file, extracts its fields in the browser, and lets you review them before re-exporting in the correct format.
@@ -74,7 +74,7 @@ GunnyBot stays in the source (`src/lib/gunnybot/`, `src/components/gunnybot/`, a
 ## Documentation
 
 - [docs/FEATURES.md](docs/FEATURES.md): editing, import, export, settings and the headless companion.
-- [docs/DOCUMENT-TYPES.md](docs/DOCUMENT-TYPES.md): the 33 document types by group.
+- [docs/DOCUMENT-TYPES.md](docs/DOCUMENT-TYPES.md): the 34 document types by group.
 - [docs/PROJECT-STRUCTURE.md](docs/PROJECT-STRUCTURE.md): source layout and technology stack.
 - [docs/COMPLIANCE-POSTURE.md](docs/COMPLIANCE-POSTURE.md): what the repository does and does not claim.
 - [docs/COMPANION.md](docs/COMPANION.md): HTTP and MCP companion.

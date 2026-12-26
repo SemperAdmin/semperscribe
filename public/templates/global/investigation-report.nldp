@@ -1,0 +1,135 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_investigation-report",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Investigation Report",
+      "description": "A starter command investigation report with one of everything. Based on the JAGMAN sample at A-2-e.",
+      "subject": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "documentType": "investigation-report",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "documentType": "investigation-report",
+      "ssic": "5830",
+      "originatorCode": "S-3",
+      "date": "20 Jan 27",
+      "from": "Captain Sample A. Marine 0000000000/0000 USMC",
+      "to": "Commanding Officer, Unit Name",
+      "subj": "COMMAND INVESTIGATION OF (DESCRIPTION OF INCIDENT)",
+      "investigationReport": {
+        "incidentType": "general",
+        "deathCase": false,
+        "recommendationsRequested": true,
+        "preliminaryStatement": [
+          {
+            "id": "ps-1",
+            "text": "This reports completion of the investigation conducted per reference (a) into (description of incident), as directed by the appointing order.",
+            "enclosureIds": [
+              "encl-order"
+            ]
+          },
+          {
+            "id": "ps-2",
+            "text": "(Name and organization of judge advocate) was consulted. (State any extension granted, difficulty met, and where original evidence is held, with the name and telephone number of its custodian.)",
+            "enclosureIds": []
+          }
+        ],
+        "enclosures": [
+          {
+            "id": "encl-order",
+            "title": "Appointing order",
+            "kind": "appointing-order"
+          },
+          {
+            "id": "encl-statement",
+            "title": "Statement of (name of witness)",
+            "kind": "statement"
+          },
+          {
+            "id": "encl-photo",
+            "title": "Photograph of (scene or item)",
+            "kind": "photo"
+          }
+        ],
+        "findings": [
+          {
+            "id": "ff-1",
+            "text": "(State one fact, with the time, place and person).",
+            "enclosureIds": [
+              "encl-statement"
+            ]
+          },
+          {
+            "id": "ff-2",
+            "text": "(State the next fact).",
+            "enclosureIds": [
+              "encl-statement",
+              "encl-photo"
+            ]
+          }
+        ],
+        "opinions": [
+          {
+            "id": "op-1",
+            "text": "(State a conclusion the findings support).",
+            "findingIds": [
+              "ff-1",
+              "ff-2"
+            ]
+          }
+        ],
+        "recommendations": [
+          {
+            "id": "rec-1",
+            "text": "(State the recommended action)."
+          }
+        ],
+        "checklist": {}
+      },
+      "sig": "S. A. MARINE",
+      "delegationText": "",
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "",
+      "startingEnclosureNumber": "",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black"
+    },
+    "vias": [],
+    "references": [
+      "JAGINST 5800.7G (JAGMAN), Chapter II"
+    ],
+    "enclosures": [
+      "Appointing order",
+      "Statement of (name of witness)",
+      "Photograph of (scene or item)"
+    ],
+    "copyTos": [],
+    "paragraphs": []
+  }
+}

@@ -15,7 +15,7 @@ import { DLABusinessLetterTemplate } from './dla-business-letter';
 import { ITypeTemplate } from '@/lib/i-type/template';
 import { blankVolumeTemplate, multiChapterVolumeTemplate } from './volume';
 import { vol17VerificationTemplate } from './vol17-verification';
-import { INVESTIGATION_LETTERS } from './investigations';
+import { INVESTIGATION_LETTERS, InvestigationReportTemplate } from './investigations';
 import { SponsorshipCoordinatorAppointmentTemplate, SponsorshipAssignmentTemplate } from './sponsorship';
 
 // Re-export all templates
@@ -139,6 +139,7 @@ export const PUBLISHED_TEMPLATES: Record<string, DocumentTemplate> = {
   'sponsorship-coordinator-appointment': SponsorshipCoordinatorAppointmentTemplate,
   'sponsorship-assignment': SponsorshipAssignmentTemplate,
   ...INVESTIGATION_LETTERS,
+  'investigation-report': InvestigationReportTemplate,
 };
 
 /**

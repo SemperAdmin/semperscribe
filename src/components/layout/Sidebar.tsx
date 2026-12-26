@@ -15,6 +15,7 @@ import {
   Users,
   PanelLeftClose,
   PanelLeftOpen,
+  Scale,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ParagraphData } from '@/types';
@@ -612,6 +613,26 @@ export function Sidebar({ className, documentType, onDocumentTypeChange, paragra
                     active={documentType === 'i-type'}
                     onClick={() => handleSelect('i-type')}
                     label="I-Type"
+                  />
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Investigations Group. The letters live under their own types;
+                Browse Templates gathers them with its Investigations filter. */}
+            <AccordionItem value="investigations" className="border-none">
+              <AccordionTrigger className="py-2 text-sm font-semibold text-foreground hover:no-underline">
+                <span className="flex items-center">
+                  <Scale className="w-4 h-4 mr-2 text-primary" />
+                  Investigations
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="pb-2">
+                <div className="space-y-1 pl-2">
+                  <DocumentTypeButton
+                    active={documentType === 'investigation-report'}
+                    onClick={() => handleSelect('investigation-report')}
+                    label="Investigation Report"
                   />
                 </div>
               </AccordionContent>

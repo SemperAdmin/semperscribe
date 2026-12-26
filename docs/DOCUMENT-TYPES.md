@@ -1,6 +1,6 @@
 # Document types
 
-SemperScribe offers 33 document types in 10 sidebar groups. The groups and their members are defined in `src/lib/document-groups.ts` and the type definitions in `src/lib/schemas.ts`. Descriptions below are summaries; the governing orders and forms are the authority for format and content.
+SemperScribe offers 34 document types in 11 sidebar groups. The groups and their members are defined in `src/lib/document-groups.ts` and the type definitions in `src/lib/schemas.ts`. Descriptions below are summaries; the governing orders and forms are the authority for format and content.
 
 ### Standard Letters (3)
 
@@ -78,6 +78,12 @@ SemperScribe offers 33 document types in 10 sidebar groups. The groups and their
 | Type | Description |
 |------|-------------|
 | **I-Type Publication** | Technical manual cover and administrative pages with End Items table |
+
+### Investigations (1)
+
+| Type | Description |
+|------|-------------|
+| **Investigation Report** | JAGMAN command investigation report with findings, opinions and recommendations, cited and numbered automatically |
 
 ### Messages (1)
 

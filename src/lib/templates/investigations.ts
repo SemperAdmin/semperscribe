@@ -1,5 +1,6 @@
 import { DocumentTemplate } from './types';
-import { BasicLetterDefinition, EndorsementDefinition } from '@/lib/schemas';
+import { BasicLetterDefinition, EndorsementDefinition, InvestigationReportDefinition } from '@/lib/schemas';
+import { projectReport, type InvestigationReport } from '@/lib/investigation-report';
 import { SAME_PAGE_ENDORSEMENT_OPTION } from '@/lib/document-type-options';
 
 /**
@@ -314,6 +315,57 @@ export const InvestigationExtensionRequestTemplate: DocumentTemplate = {
       addressingEdited: false,
       basicLetterReference: '',
     },
+  },
+  formatting: FORMATTING,
+};
+
+/** Fixed ids keep the published file identical from one run to the next. */
+const STARTER_REPORT: InvestigationReport = {
+  incidentType: 'general',
+  deathCase: false,
+  recommendationsRequested: true,
+  preliminaryStatement: [
+    { id: 'ps-1', text: 'This reports completion of the investigation conducted per reference (a) into (description of incident), as directed by the appointing order.', enclosureIds: ['encl-order'] },
+    { id: 'ps-2', text: '(Name and organization of judge advocate) was consulted. (State any extension granted, difficulty met, and where original evidence is held, with the name and telephone number of its custodian.)', enclosureIds: [] },
+  ],
+  enclosures: [
+    { id: 'encl-order', title: 'Appointing order', kind: 'appointing-order' },
+    { id: 'encl-statement', title: 'Statement of (name of witness)', kind: 'statement' },
+    { id: 'encl-photo', title: 'Photograph of (scene or item)', kind: 'photo' },
+  ],
+  findings: [
+    { id: 'ff-1', text: '(State one fact, with the time, place and person).', enclosureIds: ['encl-statement'] },
+    { id: 'ff-2', text: '(State the next fact).', enclosureIds: ['encl-statement', 'encl-photo'] },
+  ],
+  opinions: [{ id: 'op-1', text: '(State a conclusion the findings support).', findingIds: ['ff-1', 'ff-2'] }],
+  recommendations: [{ id: 'rec-1', text: '(State the recommended action).' }],
+  checklist: {},
+};
+
+export const InvestigationReportTemplate: DocumentTemplate = {
+  id: 'investigation-report',
+  typeId: 'investigation-report',
+  category: 'investigations',
+  name: 'Investigation Report',
+  description: 'A starter command investigation report with one of everything. Based on the JAGMAN sample at A-2-e.',
+  definition: InvestigationReportDefinition,
+  defaultData: {
+    documentType: 'investigation-report',
+    ssic: '5830',
+    originatorCode: 'S-3',
+    date: '20 Jan 27',
+    from: 'Captain Sample A. Marine 0000000000/0000 USMC',
+    to: 'Commanding Officer, Unit Name',
+    subj: `COMMAND INVESTIGATION OF ${INCIDENT}`,
+    investigationReport: STARTER_REPORT,
+    paragraphs: [],
+    sig: 'S. A. MARINE',
+    delegationText: '',
+    vias: [],
+    references: [JAGMAN],
+    enclosures: projectReport(STARTER_REPORT).enclosures,
+    copyTos: [],
+    ...LETTER_DEFAULTS,
   },
   formatting: FORMATTING,
 };

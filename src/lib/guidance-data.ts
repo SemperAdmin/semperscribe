@@ -390,6 +390,20 @@ export const GUIDANCE: GuidanceEntry[] = [
     citation: 'MCO 1500.61; NAVMC 2795',
   },
   {
+    type: 'investigation-report',
+    label: 'Investigation Report',
+    what: 'The investigating officer\'s report of a JAGMAN command investigation: preliminary statement, findings of fact, opinions and recommendations, with every citation numbered for you.',
+    whenToUse: [
+      'A convening order appointed you to conduct a command investigation',
+    ],
+    whenNotToUse: [
+      'A preliminary inquiry - use the Preliminary Inquiry Report template',
+      'A litigation-report investigation - a judge advocate supervises it',
+    ],
+    example: 'Command investigation of a government vehicle accident',
+    citation: 'JAGINST 5800.7G, Chapter II',
+  },
+  {
     type: 'i-type',
     label: 'I-Type Publication',
     what: 'The cover and administrative pages of a Marine Corps technical publication (TM, SL-3, SL-4, LI, MI, SI, TI): short title, publication type, issuing entity, End Items table, distribution, destruction and supersedure notices, and Appendix A.',
