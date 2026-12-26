@@ -12,16 +12,16 @@ This policy covers the SBOM artifact that enumerates the project's production-ru
 
 ## 2. Format
 
-CycloneDX 1.5 JSON. Selected because.
+CycloneDX 1.6 JSON. Selected because.
 
 - CycloneDX is an OWASP-maintained open standard for SBOMs.
-- 1.5 is the current major-minor version supported by `@cyclonedx/cyclonedx-npm` at the time of this policy.
+- 1.6 is the version every SBOM since the generator's 6.0 release has carried. The npm script pins it, so a generator update cannot change the format unnoticed.
 - JSON is machine-readable and easy to diff across releases.
 
 The tooling that produces the SBOM is `@cyclonedx/cyclonedx-npm`, declared as a dev dependency in `package.json`. The npm script is `npm run sbom`, defined as:
 
 ```
-cyclonedx-npm --output-format JSON --output-file sbom.cdx.json --omit dev
+cyclonedx-npm --spec-version 1.6 --output-format JSON --output-file sbom.cdx.json --omit dev
 ```
 
 ## 3. Cadence

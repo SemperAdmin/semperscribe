@@ -20,7 +20,7 @@
     "test:nogolden": "vitest run --exclude \"tests/golden/**\"",
     "test:golden": "vitest run tests/golden",
     "deploy": "next build && gh-pages -d out",
-    "sbom": "cyclonedx-npm --output-format JSON --output-file sbom.cdx.json --omit dev",
+    "sbom": "cyclonedx-npm --spec-version 1.6 --output-format JSON --output-file sbom.cdx.json --omit dev",
     "typecheck": "tsc --noEmit",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "test:coverage": "vitest run --coverage",
@@ -86,17 +86,17 @@
     "docx": {
       "nanoid": "^5.1.16"
     },
-    "postcss-selector-parser": "^7.1.7",
+    "postcss-selector-parser": "^7.2.1",
     "mammoth": {
       "argparse": "^2.0.1"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@cyclonedx/cyclonedx-npm": "^6.0.1",
+    "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@playwright/test": "^1.64.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
