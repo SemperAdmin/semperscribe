@@ -87,6 +87,9 @@ export function useLivePreview(
   // previewBlob feeds pdfjs consumers directly (no blob: fetch under CSP);
   // previewUrl stays for the iframe and downloads.
   const [previewBlob, setPreviewBlob] = useState<Blob | undefined>(undefined);
+  // The document as it was when the pane's PDF was rendered. Editing runs
+  // ahead of the preview, so Print scans this, not the current text.
+  const [previewData, setPreviewData] = useState<DocumentDataSlices | undefined>(undefined);
   const [previewKind, setPreviewKind] = useState<PreviewKind>('pdf');
   // The datasets values behind an official-form render, for XfaFormPreview.
   const [previewFieldValues, setPreviewFieldValues] = useState<Record<string, string> | undefined>(undefined);
@@ -189,6 +192,7 @@ export function useLivePreview(
         return url;
       });
       setPreviewBlob(blob);
+      setPreviewData({ formData, vias, references, enclosures, copyTos, paragraphs, distList });
       setPreviewKind(kind);
       setPreviewFieldValues(fieldValues);
       setSamePageStatus(status);
@@ -216,5 +220,5 @@ export function useLivePreview(
     return () => clearTimeout(timer);
   }, [updatePreview]);
 
-  return { previewUrl, previewBlob, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError };
+  return { previewUrl, previewBlob, previewData, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError };
 }

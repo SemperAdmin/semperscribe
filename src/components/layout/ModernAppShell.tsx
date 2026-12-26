@@ -31,6 +31,7 @@ interface ModernAppShellProps {
   isGeneratingPreview?: boolean;
   onExportDocx: () => void;
   onGeneratePdf: () => void;
+  onBeforePrint?: () => Promise<boolean>;
   onSave: () => void;
   paragraphs?: ParagraphData[];
   // New props for HeaderActions
@@ -94,6 +95,7 @@ export function ModernAppShell({
   isGeneratingPreview,
   onExportDocx,
   onGeneratePdf,
+  onBeforePrint,
   onSave,
   paragraphs,
   onLoadDraft,
@@ -461,6 +463,7 @@ export function ModernAppShell({
               documentType={documentType}
               downloadFileName={formData ? getExportFilename(formData, 'pdf') : undefined}
               onDownloadExport={onGeneratePdf}
+              onBeforePrint={onBeforePrint}
               emptyStateFields={emptyStateFields}
               previewError={previewError}
             />

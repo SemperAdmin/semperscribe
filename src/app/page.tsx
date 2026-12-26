@@ -19,6 +19,7 @@ import {
 } from '@/lib/document-library';
 import { putNavmc10132Base, navmc10132BaseFileIdOf } from '@/lib/navmc10132-base-file';
 import { backupDocument } from '@/lib/auto-backup';
+import { clearedForExport } from '@/lib/export-gate';
 import { runLetterValidators } from '@/lib/letter-validators';
 import type { ValidationIssue } from '@/lib/letter-validators';
 import { configureConsole, debugUserAction, debugFormChange } from '@/lib/console-utils';
@@ -405,7 +406,7 @@ function NavalLetterGeneratorInner() {
 
   // Live preview (debounced PDF regeneration) via hook. ENC: the
   // preview merges bound enclosure files, so it shows the full package.
-  const { previewUrl, previewBlob, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError } = useLivePreview(
+  const { previewUrl, previewBlob, previewData, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError } = useLivePreview(
     documentData,
     { enclosureRows, enclosureFiles, attachmentCoverPages },
     resolveSamePageHost,
@@ -1509,6 +1510,7 @@ function NavalLetterGeneratorInner() {
       isGeneratingPreview={isGeneratingPreview}
       onExportDocx={() => generateDocument('docx')}
       onGeneratePdf={() => generateDocument('pdf')}
+      onBeforePrint={() => clearedForExport(previewData ?? documentData)}
       onSave={saveLetter}
       paragraphs={paragraphs}
       onLoadDraft={handleLoadDraftFresh}

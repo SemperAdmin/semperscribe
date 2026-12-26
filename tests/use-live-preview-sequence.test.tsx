@@ -108,4 +108,19 @@ describe('P6-13 useLivePreview render sequencing', () => {
     expect(hook.result.current.previewUrl).toBe('blob:preview-1');
     consoleError.mockRestore();
   });
+
+  it('previewData is the document the shown render came from, not the one being typed', async () => {
+    // Print scans previewData. Deleting a number and printing before the
+    // preview catches up still prints the number.
+    const hook = renderHook(({ subj }) => useLivePreview(slices(subj)), { initialProps: { subj: 'WITH NUMBER' } });
+    await start(hook);
+    await act(async () => { pending[0].resolve(new Blob(['a'], { type: 'application/pdf' })); });
+    await flush();
+    hook.rerender({ subj: 'NUMBER REMOVED' });
+    expect(hook.result.current.previewData?.formData.subj).toBe('WITH NUMBER');
+    await start(hook);
+    await act(async () => { pending[1].resolve(new Blob(['b'], { type: 'application/pdf' })); });
+    await flush();
+    expect(hook.result.current.previewData?.formData.subj).toBe('NUMBER REMOVED');
+  });
 });

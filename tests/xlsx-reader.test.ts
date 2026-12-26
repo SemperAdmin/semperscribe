@@ -138,3 +138,30 @@ describe('Batch Generate import', () => {
     expect(csv.rows).toEqual([{ NAME: 'DOE', EDIPI: '1234567890' }]);
   });
 });
+
+describe('a cell reference no Excel sheet can hold', () => {
+  // XFD is Excel's last column. The reader sizes each row by its last
+  // column, so "ZZZZZZ2" in a one-kilobyte file exhausted memory.
+  it('is refused, and the last real column is not', async () => {
+    const row = (ref: string) => '<row r="1"><c r="A1" t="str"><v>NAME</v></c></row><row r="2"><c r="A2" t="str"><v>DOE</v></c>'
+      + `<c r="${ref}2" t="str"><v></v></c></row>`;
+    expect((await parseXlsx(await workbook(row('XFD')))).rows).toEqual([{ NAME: 'DOE' }]);
+    for (const ref of ['XFE', '']) {
+      const bad = await parseXlsx(await workbook(row(ref)));
+      expect(bad.rows).toEqual([]);
+      expect(bad.errors).toEqual([expect.stringMatching(/cell reference/)]);
+    }
+  });
+
+  it('is not a way to fill memory with wide blank rows or a wide header', async () => {
+    const cell = (ref: string, text: string) => `<c r="${ref}" t="str"><v>${text}</v></c>`;
+    const rows = (n: number, body: (r: number) => string) => Array.from({ length: n }, (_, i) => `<row r="${i + 2}">${body(i + 2)}</row>`).join('');
+    const header = `<row r="1">${cell('A1', 'NAME')}</row>`;
+    const wideRows = await parseXlsx(await workbook(header + rows(100, (r) => cell(`A${r}`, 'DOE') + cell(`XFD${r}`, 'x'))));
+    const wideHeader = await parseXlsx(await workbook(`<row r="1">${cell('A1', 'NAME')}${cell('XFD1', 'x')}</row>` + rows(100, (r) => cell(`A${r}`, 'DOE'))));
+    for (const result of [wideRows, wideHeader]) {
+      expect(result.rows).toEqual([]);
+      expect(result.errors).toEqual([expect.stringMatching(/too wide or too long/)]);
+    }
+  });
+});

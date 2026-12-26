@@ -23,6 +23,9 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- Scripts and actions inside a letter uploaded for a same-page endorsement no longer reach the exported PDF. They were kept when the endorsement fit on the signature page, and document-level scripts were kept either way.
+- A batch roster (.xlsx) with a cell reference past Excel's last column is refused with a message. It could exhaust memory and close the tab.
+- Print in the live preview shows the same sensitive-data warning an export does.
 - Attached files no longer stay in browser storage after their document is gone. Saving, or loading a template over a document, left the working copy of each attachment behind for good, and deleting the saved document did not remove it. Once the tab that attached a file has closed and no saved or recoverable document refers to it, the file is deleted the next time the app opens.
 - Loading a template or data package no longer keeps the previous document's attached files. They stayed attached by position and could go out inside the new document. Any list the incoming document leaves out now starts blank.
 - Undo reverses a finished edit in one press, not two, and undoing an enclosure reorder keeps each file with its own enclosure.
