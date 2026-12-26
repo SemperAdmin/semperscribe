@@ -8,7 +8,7 @@
  * (the annotation itself stays). A plain https link survives.
  */
 import { describe, it, expect } from 'vitest';
-import { PDFDocument, PDFName, PDFDict, PDFArray, PDFString, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFArray, PDFHexString, PDFString, StandardFonts } from 'pdf-lib';
 import { sanitizePdfActions } from '@/lib/pdf-sanitize';
 import { composeSamePage } from '@/lib/same-page-endorsement';
 import { mergeAttachmentsIntoPdf, type MergeItem } from '@/lib/enclosure-attachments';
@@ -216,5 +216,25 @@ describe('which actions survive', () => {
     for (const action of [{ S: 'Rendition', JS: PDFString.of('app.alert(1)') }, { S: 'Movie' }, { S: 'SomethingNew' }, link('file:///C:/x.exe'), link('java\tscript:alert(1)')]) {
       expect(await survives(action), JSON.stringify(action.S)).toBe(false);
     }
+  });
+
+  it('no link a viewer could read as something other than a web, mail or phone address', async () => {
+    const raw = (bytes: string) => ({ S: 'URI', URI: PDFHexString.of(Buffer.from(bytes, 'latin1').toString('hex')) });
+    // 0x18 to 0x1F decode to accent marks in PDF text, so a check on the text misses them.
+    for (const uri of ['\x18javascript:alert(1)', 'java\x1fscript:alert(1)', 'java\x7fscript:x', 'https://a.mil/\x01', '\\\\host\\share', '//host/share', '/C:/x.exe', '../x.exe', `https://a.mil/${'a'.repeat(9000)}`, '']) {
+      expect(await survives(raw(uri)), JSON.stringify(uri)).toBe(false);
+    }
+    expect(await survives({ S: 'URI' })).toBe(false);
+    for (const uri of ['http://a.mil', 'tel:+15555550100', 'www.marines.mil/a?b=c']) {
+      expect(await survives(raw(uri)), uri).toBe(true);
+    }
+  });
+
+  it('a file base address for links is dropped', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.catalog.set(PDFName.of('URI'), doc.context.obj({ Base: PDFString.of('file:///C:/') }));
+    sanitizePdfActions(doc);
+    expect(doc.catalog.has(PDFName.of('URI'))).toBe(false);
   });
 });

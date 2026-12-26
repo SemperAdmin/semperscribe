@@ -24,8 +24,12 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, PDFString, PDFHexSt
  * A list of what to keep, because every list of what to drop missed one.
  */
 const SAFE_ACTIONS = new Set(['GoTo', 'Named', 'URI']);
-/** A link with any other scheme goes. One with no scheme ("www.marines.mil") stays. */
-const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
+/**
+ * The only link targets carried: web, mail and phone addresses, and a bare
+ * web host ("www.marines.mil/x"). Anything else goes, including a file or
+ * network path and any byte outside printable ASCII.
+ */
+const SAFE_LINK = /^(?:https?:\/\/[!-~]+|mailto:[!-~]+|tel:[!-~]+|[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/?#][!-~]*)?)$/i;
 
 const A = PDFName.of('A');
 const AA = PDFName.of('AA');
@@ -33,9 +37,11 @@ const S = PDFName.of('S');
 const URI = PDFName.of('URI');
 const NEXT = PDFName.of('Next');
 
-function stringValue(value: unknown): string | null {
-  if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText();
-  return null;
+/** The link as its raw bytes. Decoding as text would turn some control bytes into letters a viewer never sees. */
+function isSafeLink(value: unknown): boolean {
+  if (!(value instanceof PDFString || value instanceof PDFHexString)) return false;
+  const bytes = value.asBytes();
+  return bytes.length <= 8192 && SAFE_LINK.test(String.fromCharCode(...bytes).trim());
 }
 
 /** True when this action, or any action chained from it via /Next, is dangerous. */
@@ -46,12 +52,7 @@ function isDangerousAction(action: unknown, seen = new Set<PDFDict>()): boolean 
   const name = subtype instanceof PDFName ? subtype.decodeText() : '';
   // No subtype: not an action, such as a font a page happens to call "A".
   if (name && !SAFE_ACTIONS.has(name)) return true;
-  if (name === 'URI') {
-    // Viewers ignore whitespace and control characters inside a scheme.
-    const uri = (stringValue(action.lookup(URI)) ?? '').replace(/[\x00-\x20]/g, '');
-    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1].toLowerCase();
-    if (scheme && !SAFE_SCHEMES.has(scheme)) return true;
-  }
+  if (name === 'URI' && !isSafeLink(action.lookup(URI))) return true;
   const next = action.lookup(NEXT);
   if (next instanceof PDFDict) return isDangerousAction(next, seen);
   if (next instanceof PDFArray) {
@@ -78,6 +79,9 @@ export function sanitizePdfActions(doc: PDFDocument): number {
     doc.catalog.delete(AA);
     removed += 1;
   }
+
+  // Its /Base is put in front of a link that has no scheme of its own.
+  if (doc.catalog.delete(URI)) removed += 1;
 
   const names = doc.catalog.lookup(PDFName.of('Names'));
   if (names instanceof PDFDict && names.delete(PDFName.of('JavaScript'))) removed += 1;
