@@ -1,6 +1,6 @@
 # Features
 
-Detail behind the summary in the [README](../README.md). The 33 document types are listed in [DOCUMENT-TYPES.md](DOCUMENT-TYPES.md).
+Detail behind the summary in the [README](../README.md). The 34 document types are listed in [DOCUMENT-TYPES.md](DOCUMENT-TYPES.md).
 
 ## Document editing
 
