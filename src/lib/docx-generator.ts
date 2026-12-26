@@ -48,7 +48,7 @@ import { generateCitation } from "./citation";
 import { relativeIndentEngine, fixedLadderEngine, isCorrespondenceType, isDirectiveType } from "./indent-engine";
 import { resolveBodyFont, resolveHeaderType, isSecnavDirective } from "./font-policy";
 import { getHeadingStyle } from "./heading-policy";
-import { getClassification, bannerText, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from "./classification";
+import { getClassification, bannerText, paperMarking, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from "./classification";
 import { parseAndFormatDate, formatBusinessDate } from "./date-utils";
 import { DOC_SETTINGS, TAB_STOPS, INDENTS } from "./doc-settings";
 
@@ -106,8 +106,9 @@ const getHeaderColor = (colorName?: string) => {
 // implementation ignored both arguments, leaving blank-line height to
 // Word's default style (audit gap G2). The run alone does not size the
 // line in Word: documentStyles does.
-const createEmptyLine = (font?: string, size?: number) => {
+const createEmptyLine = (font?: string, size?: number, keepNext = false) => {
   return new Paragraph({
+    ...(keepNext ? { keepNext } : {}),
     children: [new TextRun({ text: "", font: font ?? DOC_SETTINGS.font, size: size ?? FONT_SIZE_BODY })],
   });
 };
@@ -213,12 +214,21 @@ async function buildDocxParts(
   // P2 (DONDOCS_PARITY_PLAN): classification marking config and builders
   const classification = getClassification(formData);
   const markingsOn = classification.enabled;
+  const isStaffingPaper = ['position-paper', 'information-paper', 'decision-paper'].includes(formData.documentType);
+  // A staffing paper is marked on every page with the engine on or off, in
+  // its own places, so it never takes the engine's banner as well.
+  const bannersOn = markingsOn && !isStaffingPaper;
   const classificationBannerParagraph = () => new Paragraph({
     children: [new TextRun({ text: bannerText(classification), font, size: FONT_SIZE_BODY, bold: true })],
     alignment: AlignmentType.CENTER,
     spacing: { after: 0 },
   });
-  const bannerHeaderParagraphs = (): Paragraph[] => (markingsOn ? [classificationBannerParagraph()] : []);
+  const paperMarkingParagraph = (spacing: { after: number; line?: number; lineRule?: typeof LineRuleType.EXACT } = { after: 0 }) => new Paragraph({
+    children: [new TextRun({ text: paperMarking(formData), font, size: FONT_SIZE_BODY, bold: true })],
+    alignment: AlignmentType.CENTER,
+    spacing,
+  });
+  const bannerHeaderParagraphs = (): Paragraph[] => (bannersOn ? [classificationBannerParagraph()] : []);
   // CUI designation indicator block - page 1, lower right (DoDI 5200.48 para 3.4)
   const cuiBlockParagraphs: Paragraph[] = markingsOn && needsCuiBlock(classification)
     ? cuiBlockLines(classification).map((line) => new Paragraph({
@@ -241,7 +251,6 @@ async function buildDocxParts(
     formData.documentType === 'bulletin' ||
     formData.documentType === 'change-transmittal' ||
     isSecnav;
-  const isStaffingPaper = ['position-paper', 'information-paper', 'decision-paper'].includes(formData.documentType);
   const isPositionPaper = formData.documentType === 'position-paper';
   const isDecisionPaper = formData.documentType === 'decision-paper';
   const isFromToMemo = formData.documentType === 'from-to-memo';
@@ -620,19 +629,8 @@ async function buildDocxParts(
         : isDecisionPaper ? 'DECISION PAPER'
         : 'INFORMATION PAPER';
 
-      // Top classification banner. The preview stamps it above the
-      // title on every staffing paper; the export marked the footer
-      // only, so the exported page lost its top marking.
-      staffingHeaderParagraphs.push(new Paragraph({
-          children: [new TextRun({
-              text: formData.classification || 'UNCLASSIFIED',
-              font,
-              bold: true,
-              size: FONT_SIZE_BODY,
-          })],
-          alignment: AlignmentType.CENTER,
-          spacing: { before: 0, after: 240 }
-      }));
+      // The page 1 marking. Later pages carry theirs in the header.
+      staffingHeaderParagraphs.push(paperMarkingParagraph({ after: 240 }));
 
       const paperId = [formData.drafterOfficeCode, formattedDate].filter((line): line is string => Boolean(line));
       if (paperId.length > 0) staffingHeaderParagraphs.push(idBlock(paperId, AlignmentType.RIGHT));
@@ -1336,6 +1334,7 @@ async function buildDocxParts(
                  new TextRun({ text: p.title + ".", font, size: FONT_SIZE_BODY })
              ],
              tabStops: [{ type: TabStopType.LEFT, position: 720 }],
+             keepNext: true,
              spacing: { after: 120 }
         }));
 
@@ -1350,6 +1349,7 @@ async function buildDocxParts(
                  ],
                  indent: { left: 1080, hanging: 360 }, 
                  tabStops: [{ type: TabStopType.LEFT, position: 1440 }],
+                 keepNext: true,
                  spacing: { after: 120 }
              }));
 
@@ -1370,12 +1370,12 @@ async function buildDocxParts(
                  tableRows.push(new TableRow({
                      children: [
                          new TableCell({
-                             children: [new Paragraph({ children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
+                             children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
                              width: { size: 35, type: WidthType.PERCENTAGE },
                              borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
                          }),
                          new TableCell({
-                             children: [new Paragraph({ children: [new TextRun({ text: optsText, font, size: FONT_SIZE_BODY })] })],
+                             children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: optsText, font, size: FONT_SIZE_BODY })] })],
                              width: { size: 65, type: WidthType.PERCENTAGE },
                              borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
                          })
@@ -1478,8 +1478,11 @@ async function buildDocxParts(
     // Business/exec closings also bind to the last body paragraph so
     // the signature page carries text (DLA out of scope per ruling).
     const hasCivilianClosing = isCivilianStyle && !isDLAMemo && !isDLABusinessLetter;
-    const keepWithSignature = (hasNavalSignature || hasCivilianClosing) && !!relativeSpecs &&
-        index === paragraphsWithContent.length - 1;
+    // A recommendation stays with the decision block under it.
+    const keepWithDecision = (isPositionPaper || isDecisionPaper) && !!formData.decisionGrid &&
+        Boolean(p.title?.toLowerCase().includes('recommendation')) && index === paragraphsWithContent.length - 1;
+    const keepWithSignature = keepWithDecision || ((hasNavalSignature || hasCivilianClosing) && !!relativeSpecs &&
+        index === paragraphsWithContent.length - 1);
     bodyParagraphs.push(createFormattedParagraph(p, index, paragraphsWithContent, font, "000000", isDirective, heading.bold, heading.uppercase, isCivilianStyle, formData.isShortLetter, relativeSpecs?.[index], keepWithSignature,
         { documentType: formData.documentType, fourDigitNumbering: formData.fourDigitNumbering, chapterNumber: formData.chapterNumber }, heading.underline));
 
@@ -1491,14 +1494,14 @@ async function buildDocxParts(
     // (5th-line signature, MCO 5215.1K para 37) until Phase 3.
     const isLastParagraph = index === paragraphsWithContent.length - 1;
     if (!(relativeSpecs && isLastParagraph)) {
-        bodyParagraphs.push(createEmptyLine(font));
+        bodyParagraphs.push(createEmptyLine(font, undefined, keepWithDecision));
     }
     }
   });
 
   // Position/Decision Paper Decision Grid (Single & Multiple Choice) - Bottom
   if ((isPositionPaper || isDecisionPaper) && formData.decisionGrid && formData.decisionMode !== 'MULTIPLE_RECS') {
-      bodyParagraphs.push(createEmptyLine(font));
+      bodyParagraphs.push(createEmptyLine(font, undefined, true));
       
       if (formData.decisionMode === 'MULTIPLE_CHOICE') {
           // Mode B: Stacked COAs (Vertical)
@@ -1511,6 +1514,7 @@ async function buildDocxParts(
                           new TextRun({ text: "_______", font, size: FONT_SIZE_BODY }) // Underscore for signature
                       ],
                       tabStops: [{ type: TabStopType.LEFT, position: 1440 }],
+                      keepNext: true,
                       spacing: { after: 120 }
                   })
               );
@@ -1519,7 +1523,7 @@ async function buildDocxParts(
                   cantSplit: true,
                   children: [
                       new TableCell({
-                          children: [new Paragraph({ children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
+                          children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
                           width: { size: 40, type: WidthType.PERCENTAGE },
                           verticalAlign: VerticalAlign.TOP,
                           borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
@@ -1538,7 +1542,7 @@ async function buildDocxParts(
                   indent: { size: 720, type: WidthType.DXA },
                   borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" } }
               }));
-              bodyParagraphs.push(createEmptyLine(font));
+              bodyParagraphs.push(createEmptyLine(font, undefined, true));
           });
 
           // Final Decision - use finalDecision.options directly (includes COAs + Disapprove per policy)
@@ -1599,6 +1603,7 @@ async function buildDocxParts(
                       new TextRun({ text: optionsText, font, size: FONT_SIZE_BODY })
                   ],
                   tabStops: [{ type: TabStopType.LEFT, position: 2880 }],
+                  keepNext: true,
                   spacing: { after: 120 },
                   indent: { left: 720 }
               }));
@@ -2124,106 +2129,44 @@ async function buildDocxParts(
 
   }
 
-  // --- Staffing Paper Footer ---
-  let staffingFooterLines: Paragraph[] | undefined;
-
+  // --- Staffing Paper Prepared By Block ---
+  // At the foot of the last page, above the marking, where the PDF has it.
+  // A frame, since a Word footer cannot target the last page.
+  const preparedByParagraphs: Paragraph[] = [];
   if (isStaffingPaper) {
-      const footerLines: Paragraph[] = [];
-      const isPositionOrDecision = formData.documentType === 'position-paper' || formData.documentType === 'decision-paper';
       const isInformationPaper = formData.documentType === 'information-paper';
-
-      if (isPositionOrDecision) {
-        // Position/Decision Paper Footer: Prepared By & Approved By (Left Aligned), Classification (Center)
-        
-        // Prepared By
-        footerLines.push(new Paragraph({
-            children: [
-                new TextRun({ text: "Prepared by: ", font, size: FONT_SIZE_BODY, bold: true }),
-                new TextRun({ 
-                    text: `${formData.drafterRank || ''} ${formData.drafterName || ''}, ${formData.drafterOfficeCode || ''}, ${formData.drafterPhone || ''}`, 
-                    font, 
-                    size: FONT_SIZE_BODY 
-                })
-            ],
-            alignment: AlignmentType.LEFT,
-            spacing: { after: 120 }
-        }));
-
-        // Approved By
-        footerLines.push(new Paragraph({
-            children: [
-                new TextRun({ text: "Approved by: ", font, size: FONT_SIZE_BODY, bold: true }),
-                new TextRun({ 
-                    text: `${formData.approverRank || ''} ${formData.approverName || ''}, ${formData.approverOfficeCode || ''}, ${formData.approverPhone || ''}`, 
-                    font, 
-                    size: FONT_SIZE_BODY 
-                })
-            ],
-            alignment: AlignmentType.LEFT,
-            spacing: { after: 240 }
-        }));
-
-        // Classification (Center Bottom)
-        footerLines.push(new Paragraph({
-            children: [new TextRun({ text: formData.classification || 'UNCLASSIFIED', font, size: FONT_SIZE_BODY, bold: true })],
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 240 }
-        }));
-
-      } else if (isInformationPaper) {
-          // Information Paper Footer: Prepared By (Left) with Service/Agency
-
-          footerLines.push(new Paragraph({
-            children: [
-                new TextRun({ text: "Prepared by: ", font, size: FONT_SIZE_BODY, bold: true }),
-                new TextRun({
-                    text: `${formData.drafterName || ''}, ${formData.drafterRank || ''}, ${formData.drafterService || 'USMC'}`,
-                    font,
-                    size: FONT_SIZE_BODY
-                })
-            ],
-            alignment: AlignmentType.LEFT,
-            spacing: { after: 0 }
-        }));
-
-        footerLines.push(new Paragraph({
-            children: [
-                new TextRun({
-                    text: `             ${formData.drafterAgency ? formData.drafterAgency + ', ' : ''}${formData.drafterOfficeCode || ''}, ${formData.drafterPhone || ''}`,
-                    font,
-                    size: FONT_SIZE_BODY
-                })
-            ],
-            alignment: AlignmentType.LEFT,
-            spacing: { after: (formData.approverName || formData.approverRank) ? 120 : 240 }
-        }));
-
-        // Approved By (if approver info is provided)
-        if (formData.approverName || formData.approverRank) {
-            footerLines.push(new Paragraph({
-                children: [
-                    new TextRun({ text: "Approved by: ", font, size: FONT_SIZE_BODY, bold: true }),
-                    new TextRun({
-                        text: `${formData.approverRank || ''} ${formData.approverName || ''}, ${formData.approverOfficeCode || ''}, ${formData.approverPhone || ''}`,
-                        font,
-                        size: FONT_SIZE_BODY
-                    })
-                ],
-                alignment: AlignmentType.LEFT,
-                spacing: { after: 240 }
-            }));
-        }
-
-         // Classification (Center Bottom)
-         footerLines.push(new Paragraph({
-            children: [new TextRun({ text: formData.classification || 'UNCLASSIFIED', font, size: FONT_SIZE_BODY, bold: true })],
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 240 }
-        }));
-
+      const blockLine = (label: string, text: string, after: number) => preparedByParagraphs.push(new Paragraph({
+          children: [
+              ...(label ? [new TextRun({ text: label, font, size: FONT_SIZE_BODY, bold: true })] : []),
+              new TextRun({ text, font, size: FONT_SIZE_BODY }),
+          ],
+          alignment: AlignmentType.LEFT,
+          spacing: { after },
+          frame: {
+              type: 'alignment',
+              width: PAGE_SIZE.width - (formData.isShortLetter ? 2 * 2880 : MARGIN_LEFT + MARGIN_RIGHT),
+              height: 0,
+              rule: HeightRule.AUTO,
+              anchor: { horizontal: FrameAnchorType.MARGIN, vertical: FrameAnchorType.MARGIN },
+              alignment: { x: HorizontalPositionAlign.LEFT, y: VerticalPositionAlign.BOTTOM },
+              space: { horizontal: 0, vertical: BLANK_LINE },
+          },
+      }));
+      const contact = `${formData.drafterOfficeCode || ''}, ${formData.drafterPhone || ''}`;
+      // An information paper names an approver only when it has one.
+      const hasApprover = !isInformationPaper || Boolean(formData.approverName || formData.approverRank);
+      const gap = hasApprover ? 240 : 0;
+      if (isInformationPaper) {
+          blockLine('Prepared by: ', `${formData.drafterName || ''}, ${formData.drafterRank || ''}, ${formData.drafterService || 'USMC'}`, 0);
+          blockLine('', `             ${formData.drafterAgency ? formData.drafterAgency + ', ' : ''}${contact}`, gap);
+      } else {
+          blockLine('Prepared by: ', `${formData.drafterRank || ''} ${formData.drafterName || ''}, ${contact}`, gap);
       }
-      
-      staffingFooterLines = footerLines;
+      if (hasApprover) {
+          blockLine('Approved by: ', `${formData.approverRank || ''} ${formData.approverName || ''}, ${formData.approverOfficeCode || ''}, ${formData.approverPhone || ''}`, 0);
+      }
+      // What the frame is anchored to. Word takes the page from this line.
+      preparedByParagraphs.push(fixedLine(font, 20));
   }
 
   // --- Header for First Page (Seal) ---
@@ -2266,7 +2209,7 @@ async function buildDocxParts(
           ],
       });
   } else {
-      firstPageHeader = new Header({ children: markingsOn ? bannerHeaderParagraphs() : [fixedLine(font, FIRST_HEADER_LINE)] });
+      firstPageHeader = new Header({ children: bannersOn ? bannerHeaderParagraphs() : [fixedLine(font, FIRST_HEADER_LINE)] });
   }
 
   // Add FOUO to first page header for DLA types
@@ -2390,7 +2333,15 @@ async function buildDocxParts(
       // at 720 twips (line 4); two full blank lines place Subj at
       // 1200 twips = lines 6. The trailing blank line after Subj pushes
       // body text to line 8 (1680 twips = 1.166in), i.e. 2nd line below.
-      subsequentHeaderParagraphs.push(fixedLine(font, GRID_LINE), fixedLine(font, GRID_LINE));
+      // A staffing paper's marking takes those two lines, at its page 1 height.
+      if (isStaffingPaper) {
+          subsequentHeaderParagraphs.push(
+              fixedLine(font, FIRST_HEADER_LINE),
+              paperMarkingParagraph({ line: BLANK_LINE, lineRule: LineRuleType.EXACT, after: 2 * GRID_LINE - FIRST_HEADER_LINE - BLANK_LINE }),
+          );
+      } else {
+          subsequentHeaderParagraphs.push(fixedLine(font, GRID_LINE), fixedLine(font, GRID_LINE));
+      }
 
       const headerSubjLines = splitSubject((formData.subj || '').toUpperCase(), 57);
       const headerSubjPrefix = getSubjSpacing(formData.bodyFont);
@@ -2485,7 +2436,8 @@ async function buildDocxParts(
     }));
   }
 
-  if (markingsOn) footerChildren.push(classificationBannerParagraph());
+  if (bannersOn) footerChildren.push(classificationBannerParagraph());
+  if (isStaffingPaper) footerChildren.push(paperMarkingParagraph());
 
   const footer = new Footer({ children: footerChildren });
 
@@ -2615,10 +2567,10 @@ async function buildDocxParts(
 
   // P2: first-page footer = CUI designation block (page 1 only), then
   // the base footer content, then the banner when the base lacks one.
-  const baseFirstFooter: Paragraph[] = isStaffingPaper && staffingFooterLines
-    ? staffingFooterLines
-    : (showPageNumberOnFirstPage ? footerChildren : []);
-  const baseHasBanner = markingsOn && showPageNumberOnFirstPage && !(isStaffingPaper && staffingFooterLines);
+  const baseFirstFooter: Paragraph[] = showPageNumberOnFirstPage
+    ? footerChildren
+    : (isStaffingPaper ? [paperMarkingParagraph()] : []);
+  const baseHasBanner = bannersOn && showPageNumberOnFirstPage;
   const firstFooterChildren: Paragraph[] = [...cuiBlockParagraphs, ...baseFirstFooter];
   // Directive FOUO on page 1: the default footer covers pages 2+, and
   // page 1 uses this footer, which drops the page-number children when
@@ -2630,7 +2582,7 @@ async function buildDocxParts(
           spacing: { after: 0 },
       }));
   }
-  if (markingsOn && !baseHasBanner) firstFooterChildren.push(classificationBannerParagraph());
+  if (bannersOn && !baseHasBanner) firstFooterChildren.push(classificationBannerParagraph());
   const firstPageFooter = new Footer({ children: firstFooterChildren });
 
   // --- Assemble the section ---
@@ -2686,6 +2638,7 @@ async function buildDocxParts(
         ...(civilianEnclosuresBelowSignature ? enclParagraphs : []),
         ...distributionParagraphs,
         ...reportsPageParagraphs,
+        ...preparedByParagraphs,
       ],
   };
 

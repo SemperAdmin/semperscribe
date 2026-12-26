@@ -54,7 +54,7 @@ import { parseAndFormatDate, formatBusinessDate } from '@/lib/date-utils';
 import { splitSubject, formatCancellationDate, getDirectiveDesignation, getDirectiveTitleLine, getViaSpacing as sharedGetViaSpacing, getComplimentaryClose, getSignatureBlankLines, resolveDistributionStatement, supportsUnitSubName } from '@/lib/naval-format-utils';
 import { parseFormattedText } from '@/lib/pdf-text-parser';
 import { relativeIndentEngine, fixedLadderEngine, isCorrespondenceType, isDirectiveType } from '@/lib/indent-engine';
-import { getClassification, bannerText, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from '@/lib/classification';
+import { getClassification, bannerText, paperMarking, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from '@/lib/classification';
 import { resolveBodyFont, resolveHeaderType, isSecnavDirective } from '@/lib/font-policy';
 import { getHeadingStyle } from '@/lib/heading-policy';
 import type { ParagraphIndentSpec } from '@/lib/indent-engine';
@@ -350,6 +350,7 @@ const createStyles = (bodyFont: 'times' | 'courier', accentColor?: string, isSho
       textAlign: 'center',
       fontSize: PDF_FONT_SIZES.body,
       fontFamily: fontFamily,
+      fontWeight: 'bold',
       marginBottom: 12,
       textTransform: 'uppercase',
     },
@@ -365,23 +366,37 @@ const createStyles = (bodyFont: 'times' | 'courier', accentColor?: string, isSho
       justifyContent: 'flex-end',
       marginBottom: PDF_SPACING.sectionGap,
     },
+    // In the flow, at the foot of the last page: a full page sends it to the
+    // next one instead of printing it over the text.
     infoPaperFooterContainer: {
-        position: 'absolute',
-        bottom: PDF_MARGINS.bottom,
-        left: PDF_MARGINS.left,
-        right: PDF_MARGINS.right,
+        marginTop: 'auto',
+        paddingTop: LINE_HEIGHT_12PT,
     },
     infoPaperFooterLeft: {
         textAlign: 'left',
         fontSize: PDF_FONT_SIZES.body,
         fontFamily: fontFamily,
     },
-    infoPaperFooterCenter: {
+    // Pages 2+, at the height of the page 1 marking.
+    paperMarkingTop: {
+        position: 'absolute',
+        top: PDF_MARGINS.top,
+        left: 0,
+        right: 0,
         textAlign: 'center',
+        fontWeight: 'bold',
         fontSize: PDF_FONT_SIZES.body,
         fontFamily: fontFamily,
-        marginTop: 12,
-        textTransform: 'uppercase',
+    },
+    paperMarkingBottom: {
+        position: 'absolute',
+        bottom: 35,
+        left: 0,
+        right: 0,
+        textAlign: 'center',
+        fontWeight: 'bold',
+        fontSize: PDF_FONT_SIZES.body,
+        fontFamily: fontFamily,
     },
   });
 };
@@ -867,7 +882,8 @@ export function NavalLetterPDF({
   // P2: banner top and bottom of every page, bold, centered (DoDI
   // 5200.48 / DoDM 5200.01 V2). CUI designation indicator block sits
   // lower right on page 1 only.
-  const classificationBanner = markingsOn ? (
+  // A staffing paper has its own marking, in its own places, on every page.
+  const classificationBanner = markingsOn && !isStaffingPaper ? (
     <>
       <Text
         style={{ position: 'absolute', top: 8, left: 0, right: 0, textAlign: 'center', fontSize: PDF_FONT_SIZES.body, fontFamily: fontFamily, fontWeight: 'bold' }}
@@ -1346,10 +1362,8 @@ export function NavalLetterPDF({
         {/* Staffing Paper Header */}
         {isStaffingPaper && (
           <View style={{ marginBottom: 0 }}>
-              {/* Top Classification */}
-              <Text style={styles.infoPaperClassification}>
-                  {formData.classification || 'UNCLASSIFIED'}
-              </Text>
+              {/* Page 1 marking. Later pages carry theirs in fixed text below. */}
+              <Text style={styles.infoPaperClassification}>{paperMarking(formData)}</Text>
               
               {/* ID Block (Right) */}
               <View style={styles.infoPaperIdBlock}>
@@ -2080,7 +2094,9 @@ export function NavalLetterPDF({
             the number the host document gave it. */}
         {!isSamePageBlock && (
         <Text
-          style={isDLAType ? { ...styles.footer, textAlign: 'right', right: PDF_MARGINS.right } : styles.footer}
+          style={isDLAType ? { ...styles.footer, textAlign: 'right', right: PDF_MARGINS.right }
+            // One line up, clear of the marking.
+            : isStaffingPaper ? { ...styles.footer, bottom: 35 + LINE_HEIGHT_12PT } : styles.footer}
           render={({ pageNumber }) => {
             const displayPage = pageNumber + startPage - 1;
             return displayPage > 1 ? displayPage : '';
@@ -2174,10 +2190,17 @@ export function NavalLetterPDF({
           </>
         )}
 
-        {/* Staffing Paper Footer */}
+        {isStaffingPaper && (
+          <>
+            <Text style={styles.paperMarkingTop} fixed render={({ pageNumber }) => (pageNumber > 1 ? paperMarking(formData) : '')} />
+            <Text style={styles.paperMarkingBottom} fixed render={() => paperMarking(formData)} />
+          </>
+        )}
+
+        {/* Staffing Paper Prepared By Block */}
         {isStaffingPaper && (
           isInformationPaper ? (
-            <View style={styles.infoPaperFooterContainer}>
+            <View style={styles.infoPaperFooterContainer} wrap={false}>
                  <View style={{ gap: 12 }}>
                     <View style={{ flexDirection: 'row' }}>
                         <Text style={styles.infoPaperFooterLeft}>Prepared by: </Text>
@@ -2199,12 +2222,9 @@ export function NavalLetterPDF({
                         </View>
                     )}
                  </View>
-                 <Text style={styles.infoPaperFooterCenter}>
-                    {formData.classification || 'UNCLASSIFIED'}
-                 </Text>
             </View>
           ) : (isPositionPaper || isDecisionPaper) ? (
-             <View style={styles.infoPaperFooterContainer}>
+             <View style={styles.infoPaperFooterContainer} wrap={false}>
                  <View style={{ gap: 12 }}>
                     <View style={{ flexDirection: 'row' }}>
                         <Text style={styles.infoPaperFooterLeft}>Prepared by: </Text>
@@ -2223,9 +2243,6 @@ export function NavalLetterPDF({
                         </Text>
                     </View>
                  </View>
-                 <Text style={styles.infoPaperFooterCenter}>
-                    {formData.classification || 'UNCLASSIFIED'}
-                 </Text>
             </View>
           ) : (
           <View style={styles.staffingPaperFooter}>

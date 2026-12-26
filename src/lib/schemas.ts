@@ -2466,7 +2466,8 @@ export const StaffingPaperSchema = z.object({
   drafterPhone: z.string().min(1, "Phone Extension is required"),
   drafterService: z.string().optional(),
   drafterAgency: z.string().optional(),
-  classification: z.string().optional(),
+  // A word from the dropdown, or the Classification Markings settings.
+  classification: z.union([z.string(), z.looseObject({})]).optional(),
   // Approver fields (Position/Decision Papers)
   approverName: z.string().optional(),
   approverRank: z.string().optional(),

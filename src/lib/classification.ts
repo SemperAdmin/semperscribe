@@ -120,15 +120,31 @@ export function cuiBlockLines(config: ClassificationConfig): string[] {
   return lines;
 }
 
-/** Reads the config off the loose FormData bag, defaulting to off. */
+/**
+ * Reads the config off the loose FormData bag, defaulting to off. A
+ * staffing paper's own dropdown stores a bare word in the same field:
+ * that is a level, not a config, and leaves the engine off.
+ */
 export function getClassification(formData: FormData): ClassificationConfig {
-  const raw = formData.classification as Partial<ClassificationConfig> | undefined;
+  const raw = formData.classification as Partial<ClassificationConfig> | string | undefined;
   if (!raw) return DEFAULT_CLASSIFICATION;
+  if (typeof raw === 'string') {
+    return { ...DEFAULT_CLASSIFICATION, level: normalizeLevel(raw) || DEFAULT_CLASSIFICATION.level };
+  }
   return {
     ...DEFAULT_CLASSIFICATION,
     ...raw,
     cui: { ...DEFAULT_CLASSIFICATION.cui, ...(raw.cui ?? {}) },
   };
+}
+
+/**
+ * The marking a staffing paper carries at the top and bottom of every
+ * page. Papers are always marked, so this has an answer with the engine
+ * off, whichever control set the level.
+ */
+export function paperMarking(formData: FormData): string {
+  return bannerText(getClassification(formData));
 }
 
 /** Effective portion level for a paragraph (falls back to the banner). */
