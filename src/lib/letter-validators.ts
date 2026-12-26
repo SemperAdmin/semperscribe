@@ -19,6 +19,8 @@ import { runDd1561Validators } from '@/lib/dd1561-validators';
 import { runDd368Validators } from '@/lib/dd368-validators';
 import { runCounselingValidators } from '@/lib/counseling';
 import { runTlaValidators } from '@/lib/tla';
+import { runInvestigationValidators } from '@/lib/investigation-checks';
+import { INVESTIGATION_REPORT_TYPE, projectDocument } from '@/lib/investigation-report';
 import { validatePage11Flow } from '@/lib/page11-flow';
 import { validateNavmc10274Fit } from '@/lib/navmc10274-fit';
 import { validateSamePageComposite } from '@/lib/same-page-composite';
@@ -1088,6 +1090,13 @@ export function runLetterValidators(
   paragraphs: ParagraphData[],
   options: LetterValidatorOptions = {},
 ): ValidationIssue[] {
+  if (formData.documentType === INVESTIGATION_REPORT_TYPE) {
+    // The report's text lives in formData. Its enclosures are ordered for
+    // the drafter with the appointing order pinned at (1), which the
+    // general order check would misread, so they are not passed on.
+    paragraphs = projectDocument({ formData, paragraphs, enclosures: [] }).paragraphs;
+    options = { ...options, enclosures: [] };
+  }
   // Only an endorsement continues another document's reference
   // sequence (9-2.3), which is the scoping rule the PDF already
   // applies. Every other type reads against (a) whatever a saved draft
@@ -1138,6 +1147,9 @@ export function runLetterValidators(
     // TLA Packet: rule checks only, every one a warning, a no-op for
     // every other documentType (src/lib/tla.ts).
     ...runTlaValidators(formData),
+    // Investigation report rules, a no-op for every other documentType
+    // (src/lib/investigation-checks.ts).
+    ...runInvestigationValidators(formData),
     // Page 11: an entry which flows past the form's two columns gets a
     // continuation page in the redraw and a note here (page11-flow.ts).
     ...validatePage11Flow(formData),
