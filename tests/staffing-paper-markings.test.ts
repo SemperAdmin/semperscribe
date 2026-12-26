@@ -1,9 +1,9 @@
 // @vitest-environment node
 /**
  * The classification marking on staffing papers. Every page carries it at
- * the top and the bottom, once each, in the PDF and in Word, whichever of
- * the two controls set it: the paper's own dropdown stores a word, the
- * Classification Markings panel stores its settings.
+ * the top and the bottom, once each, in the PDF and in Word. The
+ * Classification Markings panel stores its settings; older papers and the
+ * templates hold a bare word.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import JSZip from 'jszip';
@@ -13,7 +13,7 @@ import { FIXTURE_FORM_DATA } from './golden/fixture';
 import { generateBasePDFBlob } from '@/lib/pdf-generator';
 import { generateDocxBlob } from '@/lib/docx-generator';
 import { getClassification, paperMarking } from '@/lib/classification';
-import { StaffingPaperSchema } from '@/lib/schemas';
+import { DOCUMENT_TYPES, StaffingPaperSchema } from '@/lib/schemas';
 import type { FormData, ParagraphData } from '@/types';
 
 beforeAll(() => { registerNodeAssets(); });
@@ -47,7 +47,7 @@ async function word(form: FormData, body: ParagraphData[]) {
 }
 const marks = (xml: string, text: string) => (xml.match(/<w:t[ >][^<]*/g) ?? []).filter((t) => t.replace(/<[^>]*>/, '').trim() === text).length;
 
-describe.each([['dropdown', 'UNCLASSIFIED', 'UNCLASSIFIED'], ['dropdown', 'CUI', 'CUI'], ['panel', PANEL, 'CUI'], ['panel, off', { ...PANEL, enabled: false, level: 'UNCLASSIFIED' }, 'UNCLASSIFIED']])('set by the %s (%#)', (_by, classification, mark) => {
+describe.each([['template word', 'UNCLASSIFIED', 'UNCLASSIFIED'], ['older word', 'CUI', 'CUI'], ['panel', PANEL, 'CUI'], ['panel, off', { ...PANEL, enabled: false }, 'UNCLASSIFIED']])('set by the %s (%#)', (_by, classification, mark) => {
   it.each(PAPERS)('%s: the PDF marks every page once at the top and once at the bottom', async (type) => {
     const items = await pdf(paper(type, { classification }), long);
     const pages = [...new Set(items.map((i) => i.page))];
@@ -109,11 +109,17 @@ it('reads either stored form', () => {
   expect(paperMarking(paper('information-paper', { classification: undefined }))).toBe('UNCLASSIFIED');
   expect(paperMarking(paper('information-paper', { classification: 'cui' }))).toBe('CUI');
   expect(paperMarking(paper('information-paper', { classification: PANEL }))).toBe('CUI');
-  // Turning the panel on starts from the word the dropdown stored.
+  // The panel opens on the marking an older paper holds.
   expect(getClassification(paper('information-paper', { classification: 'CUI' }))).toEqual({
-    enabled: false, level: 'CUI', customLevels: false, portionMarking: false, cui: { controlledBy: '', categories: '', distribution: '', poc: '' },
+    enabled: true, level: 'CUI', customLevels: false, portionMarking: false, cui: { controlledBy: '', categories: '', distribution: '', poc: '' },
   });
   for (const classification of ['CUI', PANEL, undefined]) {
     expect(StaffingPaperSchema.safeParse({ ...paper('information-paper'), classification }).success).toBe(true);
   }
+});
+
+it.each(PAPERS)('%s has one classification control, the panel', (type) => {
+  const definition = DOCUMENT_TYPES[type];
+  expect(definition.features.showClassification).toBe(true);
+  expect(definition.sections.flatMap((s) => s.fields).map((f) => f.name)).not.toContain('classification');
 });
