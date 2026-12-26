@@ -174,7 +174,7 @@ Users of the application have full control over the data they enter.
 
 - Access. The user enters and views their own data in their own browser.
 - Correction. The user edits their own data in their own browser.
-- Deletion. The user clears their own browser storage via browser controls or Settings, Data, "Delete all local data". Files in the backup folder and exported files stay on the user's disk until the user deletes them (section 7).
+- Deletion. The user clears their own browser storage via browser controls or Settings, Data, "Delete all local data". Deleting a saved document deletes its files. The working copy of an attached file is deleted the next time the app opens after its tab has closed, once no saved or recoverable document refers to it (`src/lib/abandoned-files.ts`). Files in the backup folder and exported files stay on the user's disk until the user deletes them (section 7).
 - Portability. Users can export their drafts as NLDP files for sharing or backup.
 - No appeal mechanism is required because no maintainer-side processing occurs.
 

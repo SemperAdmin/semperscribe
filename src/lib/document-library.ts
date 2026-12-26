@@ -16,7 +16,8 @@ import { randomId } from '@/lib/random-id';
 
 const DB_NAME = 'semperscribe';
 const DB_VERSION = 3;
-const STORE = 'documents';
+export const DOCUMENTS_STORE = 'documents';
+const STORE = DOCUMENTS_STORE;
 /** P1.3: key-value store for the backup folder handle and app settings. */
 export const SETTINGS_STORE = 'settings';
 /** ENC (ENCLOSURE_UPLOAD_PLAN): binary enclosure files, keyed by fileId. */

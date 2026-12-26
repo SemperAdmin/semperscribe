@@ -36,6 +36,7 @@ import {
   subscribeWorkingCopyWrites,
 } from '@/lib/autosave';
 import { workingCopyDocIdFor } from '@/lib/document-library';
+import { holdSession, sweepAbandonedFiles } from '@/lib/abandoned-files';
 
 interface UseAutosaveArgs {
   formData: FormData;
@@ -73,6 +74,13 @@ export function useAutosave({
     lastWrittenAt.current = null;
     setSessionId(next);
     return next;
+  }, []);
+
+  // Files of this tab's sessions stay while it is open; files of closed
+  // tabs that nothing refers to go when the app next opens.
+  useEffect(() => { holdSession(sessionId); }, [sessionId]);
+  useEffect(() => {
+    sweepAbandonedFiles().catch((error) => console.error('Abandoned file cleanup failed', error));
   }, []);
 
   // One-time recovery check on mount: every recoverable copy, any session.
