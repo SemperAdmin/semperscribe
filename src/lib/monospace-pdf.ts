@@ -95,7 +95,7 @@ export function sanitizeForCourier(
         result += ch;
         continue;
       }
-      if ('‘’“”–—…'.includes(ch)) {
+      if ('‘’“”–—…§'.includes(ch)) {
         result += ch;
         continue;
       }
