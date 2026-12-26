@@ -26,6 +26,7 @@ import {
   FrameAnchorType,
   FrameWrap,
   HeightRule,
+  LineRuleType,
   type ISectionOptions,
 } from "docx";
 import { FormData, ParagraphData } from "@/types";
@@ -60,6 +61,33 @@ const MARGIN_RIGHT = 1440;
 
 const FONT_SIZE_BODY = 24; // 12pt (docx uses half-points)
 
+/** The library's own default is A4. */
+const PAGE_SIZE = DOC_SETTINGS.pageSize;
+
+/** One blank line, the 13.8pt gap the PDF leaves (PDF_SPACING.sectionGap). */
+const BLANK_LINE = 276;
+
+/**
+ * Word sizes an empty paragraph by its paragraph mark, and the mark takes
+ * the document default, not the size of an empty run. Without a default it
+ * is 10pt, and every blank line comes out 2.3pt short of the PDF's.
+ */
+const documentStyles = (font: string) => ({
+  default: { document: { run: { font, size: FONT_SIZE_BODY } } },
+});
+
+/** An empty line of a fixed height, for header positions set from the page edge. */
+const fixedLine = (font: string, height: number, after = 0) => new Paragraph({
+  children: [new TextRun({ text: '', font, size: FONT_SIZE_BODY })],
+  spacing: { before: 0, after, line: height, lineRule: LineRuleType.EXACT },
+});
+/** 12pt, the 6-lines-per-inch grid the continuation header is placed on. */
+const GRID_LINE = 240;
+/** Under Subj on a continuation page: text resumes 24pt below, two grid lines. */
+const CONTINUATION_GAP = 2 * GRID_LINE - BLANK_LINE;
+/** The first-page header line. It starts the page at the PDF's top margin (44pt). */
+const FIRST_HEADER_LINE = 150;
+
 
 // Helper to get font name
 const getFont = (font: 'times' | 'courier') => {
@@ -76,7 +104,8 @@ const getHeaderColor = (colorName?: string) => {
 // below" - the blank line must be a 12pt line, so the paragraph mark
 // carries an explicit run with the body font and size. The previous
 // implementation ignored both arguments, leaving blank-line height to
-// Word's default style (audit gap G2).
+// Word's default style (audit gap G2). The run alone does not size the
+// line in Word: documentStyles does.
 const createEmptyLine = (font?: string, size?: number) => {
   return new Paragraph({
     children: [new TextRun({ text: "", font: font ?? DOC_SETTINGS.font, size: size ?? FONT_SIZE_BODY })],
@@ -109,7 +138,7 @@ export async function generateDocxBlob(
   }
   const projected = projectDocument({ formData, paragraphs, enclosures });
   const parts = await buildDocxParts(formData, vias, references, projected.enclosures, copyTos, projected.paragraphs, distList);
-  const doc = new Document({ sections: [parts.section, ...parts.structuralSections] });
+  const doc = new Document({ styles: documentStyles(getFont(resolveBodyFont(formData.documentType, formData.bodyFont))), sections: [parts.section, ...parts.structuralSections] });
   return Packer.toBlob(doc);
 }
 
@@ -149,6 +178,7 @@ export async function generateSamePageCompositeDocxBlob(ctx: {
     border: { bottom: { style: BorderStyle.SINGLE, size: Math.round(SAME_PAGE_RULE_WEIGHT * 8), color: '000000', space: 1 } },
   });
   const doc = new Document({
+    styles: documentStyles(font),
     sections: [
       {
         ...letterParts.section,
@@ -334,6 +364,40 @@ async function buildDocxParts(
   }
 
   // --- SSIC Block ---
+  /** Identification lines, blocked left inside a table set against one margin. */
+  const idBlock = (lines: string[], alignment: (typeof AlignmentType)[keyof typeof AlignmentType]) => new Table({
+      width: { size: 0, type: WidthType.AUTO },
+      alignment,
+      borders: {
+          top: { style: BorderStyle.NONE, size: 0, color: "auto" },
+          bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
+          left: { style: BorderStyle.NONE, size: 0, color: "auto" },
+          right: { style: BorderStyle.NONE, size: 0, color: "auto" },
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
+      },
+      rows: [
+          new TableRow({
+              children: [
+                  new TableCell({
+                      width: { size: 0, type: WidthType.AUTO },
+                      borders: {
+                          top: { style: BorderStyle.NONE, size: 0, color: "auto" },
+                          bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
+                          left: { style: BorderStyle.NONE, size: 0, color: "auto" },
+                          right: { style: BorderStyle.NONE, size: 0, color: "auto" },
+                      },
+                      children: lines.map(line => new Paragraph({
+                          children: [new TextRun({ text: line, font, size: FONT_SIZE_BODY })],
+                          alignment: AlignmentType.LEFT,
+                          spacing: { after: 0 }
+                      })),
+                  }),
+              ],
+          }),
+      ],
+  });
+
   const ssicParagraphs: (Paragraph | Table)[] = [];
   
   const formattedDate = isCivilianStyle
@@ -363,7 +427,7 @@ async function buildDocxParts(
       ssicParagraphs.push(new Paragraph({
           children: [new TextRun({ text: formattedDate, font, size: FONT_SIZE_BODY })],
           alignment: AlignmentType.RIGHT,
-          spacing: { after: 240 }
+          spacing: { after: BLANK_LINE }
       }));
   } else if (!isMoaOrMou && !isStaffingPaper) {
       // Bulletin / SECNAV-notice cancellation date, above SSIC block.
@@ -377,7 +441,7 @@ async function buildDocxParts(
         ssicParagraphs.push(new Paragraph({
           children: [new TextRun({ text: `${cancPrefix} ${formatCancellationDate(formData.cancellationDate)}`, font, size: FONT_SIZE_BODY })],
           alignment: AlignmentType.RIGHT,
-          spacing: { after: 240 } // blank line before SSIC
+          spacing: { after: BLANK_LINE } // blank line before SSIC
         }));
       }
 
@@ -411,39 +475,7 @@ async function buildDocxParts(
       // executive correspondence no placement rule and Fig 12-2 shows the
       // date to the right, so it stays right.
       const idBlockLeft = isBusinessLetter && !formData.isWindowEnvelope;
-      const ssicTable = new Table({
-          width: { size: 0, type: WidthType.AUTO },
-          alignment: idBlockLeft ? AlignmentType.LEFT : AlignmentType.RIGHT,
-          borders: {
-              top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-              bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
-              left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-              right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-              insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" },
-              insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" },
-          },
-          rows: [
-              new TableRow({
-                  children: [
-                      new TableCell({
-                          width: { size: 0, type: WidthType.AUTO },
-                          borders: {
-                              top: { style: BorderStyle.NONE, size: 0, color: "auto" },
-                              bottom: { style: BorderStyle.NONE, size: 0, color: "auto" },
-                              left: { style: BorderStyle.NONE, size: 0, color: "auto" },
-                              right: { style: BorderStyle.NONE, size: 0, color: "auto" },
-                          },
-                          children: ssicBlock.map(line => new Paragraph({
-                              children: [new TextRun({ text: line, font, size: FONT_SIZE_BODY })],
-                              alignment: AlignmentType.LEFT,
-                              spacing: { after: 0 }
-                          })),
-                      }),
-                  ],
-              }),
-          ],
-      });
-      ssicParagraphs.push(ssicTable);
+      ssicParagraphs.push(idBlock(ssicBlock, idBlockLeft ? AlignmentType.LEFT : AlignmentType.RIGHT));
   }
 
   // --- MOA/MOU Header ---
@@ -582,7 +614,7 @@ async function buildDocxParts(
   }
 
   // --- Staffing Paper Header ---
-  const staffingHeaderParagraphs: Paragraph[] = [];
+  const staffingHeaderParagraphs: (Paragraph | Table)[] = [];
   if (isStaffingPaper) {
       const title = isPositionPaper ? 'POSITION PAPER'
         : isDecisionPaper ? 'DECISION PAPER'
@@ -599,8 +631,12 @@ async function buildDocxParts(
               size: FONT_SIZE_BODY,
           })],
           alignment: AlignmentType.CENTER,
-          spacing: { before: 0, after: 120 }
+          spacing: { before: 0, after: 240 }
       }));
+
+      const paperId = [formData.drafterOfficeCode, formattedDate].filter((line): line is string => Boolean(line));
+      if (paperId.length > 0) staffingHeaderParagraphs.push(idBlock(paperId, AlignmentType.RIGHT));
+      staffingHeaderParagraphs.push(createEmptyLine(font));
 
       staffingHeaderParagraphs.push(new Paragraph({
           children: [new TextRun({
@@ -611,51 +647,21 @@ async function buildDocxParts(
               underline: { type: UnderlineType.SINGLE }
           })],
           alignment: AlignmentType.CENTER,
-          spacing: { before: 0, after: 120 }
+          spacing: { before: 0, after: 240 }
       }));
-      
-      // Removed "ON" paragraph to match MCO 5216.20A and PDF preview
-      
-      // Removed Duplicate Bold Subject Line
-      // Standard Subject is handled below via logic or manually added if needed.
-      // However, for staffing papers, we usually want "Subj: ..." (regular).
-      // If we remove the bold one, we should ensure the regular one is present.
-      // The code below adds "Subj:" for !isStaffingPaper. 
-      // We need to add a non-bold "Subj:" for Staffing Paper if it's not handled elsewhere.
-      
-      // If it's a Position Paper, we typically don't center "Subj:".
-      // Position Paper Format:
-      // TITLE (Underlined)
-      // Subj: TITLE (Regular, Left Aligned or Block)
-      // Wait, MCO 5216.20B Figure 13-3 shows "Subj:" left aligned (tabbed) if it's part of the standard block?
-      // Actually, looking at the user image, "Subj:" is left-aligned.
-      // My previous code was CENTER aligning it.
-      
-      if (isPositionPaper || isDecisionPaper) {
-         staffingHeaderParagraphs.push(new Paragraph({
-            children: [
-                new TextRun({ text: "Subj: ", font, size: FONT_SIZE_BODY }),
-                new TextRun({ text: (formData.subj || '').toUpperCase(), font, size: FONT_SIZE_BODY })
-            ],
-            // Use standard subject indentation (usually hanging or tabbed)
-            // But for now, simple left alignment to match "1. Purpose"
-            indent: { left: 0 }, 
-            alignment: AlignmentType.LEFT,
-            spacing: { after: 480 } 
-         }));
-      } else {
-         // Information Paper Subject (Centered)
-         staffingHeaderParagraphs.push(new Paragraph({
-             children: [new TextRun({ 
-                text: `Subj: ${formData.subj ? formData.subj.toUpperCase() : ''}`, 
-                font, 
-                size: FONT_SIZE_BODY,
-                bold: false 
-             })],
-             alignment: AlignmentType.CENTER,
-             spacing: { after: 480 } 
-         }));
-      }
+
+      // Subject, left aligned on every paper as the preview has it, with
+      // wrapped lines under its first word.
+      const subjectLines = splitSubject((formData.subj || '').toUpperCase(), 57);
+      (subjectLines.length > 0 ? subjectLines : ['']).forEach((line, index) => {
+          const label = index === 0 ? getSubjSpacing(formData.bodyFont) : formData.bodyFont === 'courier' ? '\u00A0'.repeat(7) : '\t';
+          staffingHeaderParagraphs.push(new Paragraph({
+              children: [new TextRun({ text: label + line, font, size: FONT_SIZE_BODY })],
+              tabStops: [{ type: TabStopType.LEFT, position: tabPosition }],
+              spacing: { after: 0 },
+          }));
+      });
+      staffingHeaderParagraphs.push(createEmptyLine(font));
   }
 
   // --- Business Letter Header (Inside Address, Salutation) ---
@@ -843,7 +849,7 @@ async function buildDocxParts(
         underline: { type: UnderlineType.SINGLE }
       })],
       alignment: AlignmentType.LEFT,
-      spacing: { after: 240 }
+      spacing: { after: BLANK_LINE }
     }));
   }
 
@@ -860,7 +866,7 @@ async function buildDocxParts(
         size: FONT_SIZE_BODY
       })],
       alignment: AlignmentType.LEFT,
-      spacing: { after: 240 } // Double space after title
+      spacing: { after: BLANK_LINE } // Double space after title
     }));
   } else if (isDLAMemo) {
     // DLA Memorandum: MEMORANDUM FOR / THROUGH / SUBJECT
@@ -892,7 +898,7 @@ async function buildDocxParts(
         new TextRun({ text: '\t' + (formData.subj || ''), font, size: FONT_SIZE_BODY }),
       ],
       tabStops: [{ type: TabStopType.LEFT, position: tabPosition }],
-      spacing: { after: 240 },
+      spacing: { after: BLANK_LINE },
     }));
   } else if (isDLABusinessLetter) {
     // DLA Business Letter: Inside Address + Salutation + Subject
@@ -930,7 +936,7 @@ async function buildDocxParts(
     if (formData.salutation) {
       addressParagraphs.push(new Paragraph({
         children: [new TextRun({ text: formData.salutation, font, size: FONT_SIZE_BODY })],
-        spacing: { after: 240 },
+        spacing: { after: BLANK_LINE },
       }));
     }
 
@@ -941,7 +947,7 @@ async function buildDocxParts(
           new TextRun({ text: '\t' + (formData.subj || '').toUpperCase(), font, size: FONT_SIZE_BODY }),
         ],
         tabStops: [{ type: TabStopType.LEFT, position: tabPosition }],
-        spacing: { after: 240 },
+        spacing: { after: BLANK_LINE },
       }));
     }
   } else if (!isMoaOrMou && !isStaffingPaper && !isCivilianStyle) {
@@ -956,7 +962,7 @@ async function buildDocxParts(
              size: FONT_SIZE_BODY
            })],
            alignment: AlignmentType.LEFT,
-           spacing: { after: 240 } // Double space
+           spacing: { after: BLANK_LINE } // Double space
         }));
      }
     
@@ -971,7 +977,7 @@ async function buildDocxParts(
           size: FONT_SIZE_BODY
         })],
         alignment: AlignmentType.LEFT,
-        spacing: { after: 240 }
+        spacing: { after: BLANK_LINE }
       }));
     }
 
@@ -1154,7 +1160,7 @@ async function buildDocxParts(
   // never saw. DLA correspondence keeps its list (DLA Corr Manual), and
   // the exclusion below mirrors the preview's gate exactly.
   const civilianNoRefs = isCivilianStyle && !isDLAType;
-  if (refs.length > 0 && !isStaffingPaper && !civilianNoRefs) {
+  if (refs.length > 0 && !civilianNoRefs) {
     // Only an endorsement continues the basic letter's reference
     // lettering (M-5216.5 9-2.3), which is the scoping rule the preview
     // applies. The DOCX used to apply a saved startingReferenceLevel to
@@ -1195,7 +1201,7 @@ async function buildDocxParts(
   const encls = enclosures.filter(e => e.trim());
   /** Civilian (non-DLA) enclosure lines are placed after the signature. */
   const civilianEnclosuresBelowSignature = isCivilianStyle && !isDLAType;
-  if (encls.length > 0 && !isStaffingPaper) {
+  if (encls.length > 0) {
     if (isDLAType) {
         // DLA uses "Attachments" (not "Enclosures") per DLA Corr Manual Ch.3 Para 19
         const label = encls.length > 1 ? "Attachments:" : "Attachment:";
@@ -1245,7 +1251,14 @@ async function buildDocxParts(
         
         encls.forEach((encl, index) => {
             const num = startNum + index;
-            const enclLabel = getEnclSpacing(num, index, formData.bodyFont);
+            // A position paper has lettered tabs, not numbered enclosures.
+            const tabLetter = String.fromCharCode(65 + index);
+            const tabLead = index === 0 ? 'Tab:' : '';
+            const enclLabel = !isPositionPaper
+                ? getEnclSpacing(num, index, formData.bodyFont)
+                : formData.bodyFont === 'courier'
+                    ? `${tabLead.padEnd(7, '\u00A0')}${tabLetter}\u00A0\u00A0\u00A0`
+                    : `${tabLead}\t${tabLetter}\t`;
             
             let enclIndent;
             if (isDirective) {
@@ -1301,7 +1314,7 @@ async function buildDocxParts(
             children: [new TextRun({ text: sectionHeading, font, size: FONT_SIZE_BODY, underline: {} })],
             alignment: AlignmentType.CENTER,
             keepNext: true,
-            spacing: { after: 240 },
+            spacing: { after: BLANK_LINE },
         }));
     }
 
@@ -1426,7 +1439,7 @@ async function buildDocxParts(
             bodyParagraphs.push(new Paragraph({
                 children,
                 indent: { firstLine: dlaIndentTwips },
-                spacing: { after: 240 },
+                spacing: { after: 0 },
             }));
         } else {
             // Sub-levels (2-4): citation + text at indent position
@@ -1443,7 +1456,7 @@ async function buildDocxParts(
                 children,
                 indent: { left: leftIndent, hanging: 360 },
                 tabStops: [{ type: TabStopType.LEFT, position: leftIndent }],
-                spacing: { after: 240 },
+                spacing: { after: 0 },
             }));
         }
 
@@ -1503,6 +1516,7 @@ async function buildDocxParts(
               );
 
               const row = new TableRow({
+                  cantSplit: true,
                   children: [
                       new TableCell({
                           children: [new Paragraph({ children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
@@ -1544,6 +1558,7 @@ async function buildDocxParts(
               );
 
               const row = new TableRow({
+                  cantSplit: true,
                   children: [
                       new TableCell({
                           children: [new Paragraph({ children: [new TextRun({ text: final.role + " decision:", font, size: FONT_SIZE_BODY, bold: true })] })],
@@ -1626,13 +1641,14 @@ async function buildDocxParts(
 
   const reportsParagraphs: Paragraph[] = [];
   const reportsPageParagraphs: Paragraph[] = [];
-  const hasReportsParagraph = paragraphs.some(p => p.content.includes('Reports Required'));
   const validReports = (formData.reports ?? []).filter((r: { title: string }) => r.title);
 
-  if (isDirective && validReports.length > 0 && !hasReportsParagraph) {
+  if (isDirective && validReports.length > 0) {
     const plural = validReports.length > 1;
     const label = `Report${plural ? 's' : ''} Required:`;
 
+    // The label column, 135pt in Courier and 120pt in Times as in the preview.
+    const labelColumn = formData.bodyFont === 'courier' ? 2700 : 2400;
     if (validReports.length <= 4) {
       validReports.forEach((report: { title: string; controlSymbol?: string; paragraphRef?: string; exempt?: boolean }, idx: number) => {
         const numeral = plural ? `${toRomanNumeral(idx + 1).toUpperCase()}. ` : '';
@@ -1641,10 +1657,11 @@ async function buildDocxParts(
         const reportText = `${report.title}${controlText ? ` (${controlText})` : ''}${parRef}`;
         reportsParagraphs.push(new Paragraph({
           children: [
-            new TextRun({ text: idx === 0 ? `${label} ` : '', font, size: FONT_SIZE_BODY }),
+            new TextRun({ text: idx === 0 ? `${label}\t` : '\t', font, size: FONT_SIZE_BODY }),
             new TextRun({ text: `${numeral}${reportText}`, font, size: FONT_SIZE_BODY }),
           ],
-          indent: idx === 0 ? undefined : { left: 1440 },
+          tabStops: [{ type: TabStopType.LEFT, position: labelColumn }],
+          indent: { left: labelColumn, hanging: labelColumn },
           spacing: { after: 0 },
         }));
       });
@@ -1686,84 +1703,6 @@ async function buildDocxParts(
         }));
       });
     }
-  }
-
-  // --- Decision Grid (Position Paper) ---
-  const decisionGridParagraphs: Paragraph[] = [];
-  if (formData.documentType === 'position-paper' && formData.decisionGrid) {
-      // Add spacer
-      decisionGridParagraphs.push(createEmptyLine(font));
-
-      // Recommenders. Optional chain: a grid built from an imported or
-      // library document need not carry this array, and an unguarded
-      // forEach failed the entire export.
-      formData.decisionGrid.recommenders?.forEach((rec: { id: string; role: string; options: string[] }) => {
-          // Role line
-          decisionGridParagraphs.push(new Paragraph({
-              children: [new TextRun({ text: `${rec.role} recommends:`, font, size: FONT_SIZE_BODY })],
-              spacing: { after: 120 }
-          }));
-
-          // Options line
-          const optionRuns: TextRun[] = [];
-          rec.options.forEach((opt: string, index: number) => {
-              if (index > 0) {
-                  optionRuns.push(new TextRun({ text: "\t", font, size: FONT_SIZE_BODY }));
-              }
-              optionRuns.push(new TextRun({ text: opt, font, size: FONT_SIZE_BODY }));
-              optionRuns.push(new TextRun({ text: " ", font, size: FONT_SIZE_BODY }));
-              optionRuns.push(new TextRun({ 
-                  text: "______", 
-                  font, 
-                  size: FONT_SIZE_BODY,
-                  // Using underscore text instead of underline style for better visual match with PDF lines
-              }));
-          });
-
-          decisionGridParagraphs.push(new Paragraph({
-              children: optionRuns,
-              tabStops: [
-                  { type: TabStopType.LEFT, position: 2880 }, // 2 inches
-                  { type: TabStopType.LEFT, position: 5760 }, // 4 inches
-                  { type: TabStopType.LEFT, position: 8640 }  // 6 inches
-              ],
-              spacing: { after: 240 }
-          }));
-      });
-
-      // Final Decision. Guarded like the recommenders above: a grid
-      // without this block used to throw on ".role" and fail the export.
-      const final = formData.decisionGrid.finalDecision;
-      if (final) {
-      decisionGridParagraphs.push(new Paragraph({
-          children: [new TextRun({ text: `${final.role} decision:`, font, size: FONT_SIZE_BODY })],
-          spacing: { after: 120, before: 240 }
-      }));
-
-      const finalOptionRuns: TextRun[] = [];
-      final.options.forEach((opt: string, index: number) => {
-          if (index > 0) {
-              finalOptionRuns.push(new TextRun({ text: "\t", font, size: FONT_SIZE_BODY }));
-          }
-          finalOptionRuns.push(new TextRun({ text: opt, font, size: FONT_SIZE_BODY }));
-          finalOptionRuns.push(new TextRun({ text: " ", font, size: FONT_SIZE_BODY }));
-          finalOptionRuns.push(new TextRun({ 
-              text: "______", 
-              font, 
-              size: FONT_SIZE_BODY,
-          }));
-      });
-
-      decisionGridParagraphs.push(new Paragraph({
-          children: finalOptionRuns,
-          tabStops: [
-              { type: TabStopType.LEFT, position: 2880 },
-              { type: TabStopType.LEFT, position: 5760 },
-              { type: TabStopType.LEFT, position: 8640 }
-          ],
-          spacing: { after: 240 }
-      }));
-      }
   }
 
   // --- Signature ---
@@ -2300,6 +2239,7 @@ async function buildDocxParts(
           children: [
               ...bannerHeaderParagraphs(),
               new Paragraph({
+                  spacing: { line: FIRST_HEADER_LINE, lineRule: LineRuleType.EXACT },
                   children: [
                       new ImageRun({
                           data: sealBuffer,
@@ -2326,7 +2266,7 @@ async function buildDocxParts(
           ],
       });
   } else {
-      firstPageHeader = new Header({ children: bannerHeaderParagraphs() });
+      firstPageHeader = new Header({ children: markingsOn ? bannerHeaderParagraphs() : [fixedLine(font, FIRST_HEADER_LINE)] });
   }
 
   // Add FOUO to first page header for DLA types
@@ -2344,6 +2284,7 @@ async function buildDocxParts(
                   ...bannerHeaderParagraphs(),
                   fouoParagraph,
                   new Paragraph({
+                      spacing: { line: FIRST_HEADER_LINE, lineRule: LineRuleType.EXACT },
                       children: [
                           new ImageRun({
                               data: sealBuffer,
@@ -2412,10 +2353,7 @@ async function buildDocxParts(
       // top. The header band originates at 720 twips; a 720-twip
       // spacer paragraph (240 line + 480 after) lands the first
       // stack line at 1440 twips.
-      subsequentHeaderTables.push(new Paragraph({
-          children: [new TextRun({ text: '', font, size: FONT_SIZE_BODY })],
-          spacing: { after: 480 },
-      }));
+      subsequentHeaderTables.push(fixedLine(font, GRID_LINE, 480));
       subsequentHeaderTables.push(new Table({
           width: { size: 0, type: WidthType.AUTO },
           alignment: AlignmentType.RIGHT,
@@ -2452,8 +2390,7 @@ async function buildDocxParts(
       // at 720 twips (line 4); two full blank lines place Subj at
       // 1200 twips = lines 6. The trailing blank line after Subj pushes
       // body text to line 8 (1680 twips = 1.166in), i.e. 2nd line below.
-      subsequentHeaderParagraphs.push(createEmptyLine(font));
-      subsequentHeaderParagraphs.push(createEmptyLine(font));
+      subsequentHeaderParagraphs.push(fixedLine(font, GRID_LINE), fixedLine(font, GRID_LINE));
 
       const headerSubjLines = splitSubject((formData.subj || '').toUpperCase(), 57);
       const headerSubjPrefix = getSubjSpacing(formData.bodyFont);
@@ -2498,7 +2435,7 @@ async function buildDocxParts(
               }
           }
       }
-      subsequentHeaderParagraphs.push(createEmptyLine(font));
+      subsequentHeaderParagraphs.push(fixedLine(font, CONTINUATION_GAP));
   }
 
   // DLA FOUO header line (appears at top of every page)
@@ -2574,6 +2511,7 @@ async function buildDocxParts(
 
     const structuralPageProps = {
       page: {
+        size: PAGE_SIZE,
         margin: { top: 1440, right: 1440, bottom: 1440, left: 1440, header: 720, footer: 708 },
       },
     };
@@ -2606,7 +2544,7 @@ async function buildDocxParts(
       const designation = getDirectiveTitleLine(formData).toUpperCase();
       structuralSections.push(structuralSection(locatorNum, [
         new Paragraph({ children: [new TextRun({ text: designation, font, size: FONT_SIZE_BODY })], alignment: AlignmentType.RIGHT, spacing: { after: 0 } }),
-        new Paragraph({ children: [new TextRun({ text: formattedDate || '', font, size: FONT_SIZE_BODY })], alignment: AlignmentType.RIGHT, spacing: { after: 240 } }),
+        new Paragraph({ children: [new TextRun({ text: formattedDate || '', font, size: FONT_SIZE_BODY })], alignment: AlignmentType.RIGHT, spacing: { after: BLANK_LINE } }),
         new Paragraph({ children: [new TextRun({ text: 'LOCATOR SHEET', font, size: FONT_SIZE_BODY })], alignment: AlignmentType.CENTER, spacing: { after: 480 } }),
         new Paragraph({ children: [new TextRun({ text: `Subj:\u00A0\u00A0${(formData.subj || '').toUpperCase()}`, font, size: FONT_SIZE_BODY })], spacing: { after: 240 } }),
         new Paragraph({ children: [new TextRun({ text: 'Location:\u00A0\u00A0_______________________________________________', font, size: FONT_SIZE_BODY })], spacing: { after: 60 } }),
@@ -2699,6 +2637,7 @@ async function buildDocxParts(
   const section: ISectionOptions = {
         properties: {
           page: {
+            size: PAGE_SIZE,
             margin: {
               top: MARGIN_TOP,
               right: formData.isShortLetter ? 2880 : MARGIN_RIGHT,
@@ -2729,7 +2668,7 @@ async function buildDocxParts(
         ...distStatementParagraphs,
         ...ssicParagraphs,
         ...businessHeaderParagraphs,
-        ...(isMoaOrMou ? [] : [createEmptyLine(font)]),
+        ...(isMoaOrMou || isStaffingPaper ? [] : [createEmptyLine(font)]),
         ...moaHeaderParagraphs,
         ...staffingHeaderParagraphs,
         ...endorsementParagraphs,
@@ -2743,7 +2682,6 @@ async function buildDocxParts(
         ...(civilianEnclosuresBelowSignature ? [] : enclParagraphs),
         ...reportsParagraphs,
         ...bodyParagraphs,
-        ...decisionGridParagraphs,
         ...signatureParagraphs,
         ...(civilianEnclosuresBelowSignature ? enclParagraphs : []),
         ...distributionParagraphs,
