@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { FormData, ParagraphData } from '@/types';
+import type { EnclosureRow } from '@/lib/enclosure-rows';
 
 export interface DocumentSnapshot {
   formData: FormData;
@@ -25,6 +26,8 @@ export interface DocumentSnapshot {
   enclosures: string[];
   copyTos: string[];
   distList: string[];
+  /** Rows carry the file bindings, which the plain titles above cannot restore. */
+  enclosureRows?: EnclosureRow[];
 }
 
 interface UseUndoHistoryArgs extends DocumentSnapshot {
@@ -36,24 +39,30 @@ interface UseUndoHistoryArgs extends DocumentSnapshot {
   setCopyTos: React.Dispatch<React.SetStateAction<string[]>>;
   setDistList: React.Dispatch<React.SetStateAction<string[]>>;
   setFormKey: React.Dispatch<React.SetStateAction<number>>;
+  /** Puts rows back, files included. Without it, titles alone are restored. */
+  restoreEnclosureRows?: (rows: EnclosureRow[]) => void;
 }
 
 const MAX_HISTORY = 50;
 const SNAPSHOT_DEBOUNCE_MS = 700;
 
+const same = (a: DocumentSnapshot | undefined, b: DocumentSnapshot) => JSON.stringify(a) === JSON.stringify(b);
+
 export function useUndoHistory({
-  formData, paragraphs, vias, references, enclosures, copyTos, distList,
+  formData, paragraphs, vias, references, enclosures, copyTos, distList, enclosureRows,
   setFormData, setParagraphs, setVias, setReferences, setEnclosures, setCopyTos, setDistList,
-  setFormKey,
+  setFormKey, restoreEnclosureRows,
 }: UseUndoHistoryArgs) {
   // Non-reactive history storage; counters drive button enablement.
+  // The last entry of `past` is the current settled state, so one undo
+  // goes to the entry before it.
   const past = useRef<DocumentSnapshot[]>([]);
   const future = useRef<DocumentSnapshot[]>([]);
   const restoring = useRef(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
-  const current: DocumentSnapshot = { formData, paragraphs, vias, references, enclosures, copyTos, distList };
+  const current: DocumentSnapshot = { formData, paragraphs, vias, references, enclosures, copyTos, distList, enclosureRows };
   const currentRef = useRef(current);
   // Sync after commit — refs must not be written during render. Declared
   // before the snapshot effect so it runs first on every render.
@@ -62,7 +71,7 @@ export function useUndoHistory({
   });
 
   const syncFlags = () => {
-    setCanUndo(past.current.length > 0);
+    setCanUndo(past.current.length > 1);
     setCanRedo(future.current.length > 0);
   };
 
@@ -76,7 +85,7 @@ export function useUndoHistory({
     const timer = setTimeout(() => {
       const last = past.current[past.current.length - 1];
       const snapshot = structuredClone(currentRef.current);
-      if (last && JSON.stringify(last) === JSON.stringify(snapshot)) return;
+      if (last && same(last, snapshot)) return;
       past.current.push(snapshot);
       if (past.current.length > MAX_HISTORY) past.current.shift();
       future.current = [];
@@ -85,7 +94,7 @@ export function useUndoHistory({
     return () => clearTimeout(timer);
     // Serialize-compare inside; deps are the slices themselves.
 
-  }, [formData, paragraphs, vias, references, enclosures, copyTos, distList]);
+  }, [formData, paragraphs, vias, references, enclosures, copyTos, distList, enclosureRows]);
 
   const applySnapshot = useCallback((snapshot: DocumentSnapshot) => {
     restoring.current = true;
@@ -93,25 +102,33 @@ export function useUndoHistory({
     setParagraphs(snapshot.paragraphs);
     setVias(snapshot.vias);
     setReferences(snapshot.references);
-    setEnclosures(snapshot.enclosures);
+    if (snapshot.enclosureRows && restoreEnclosureRows) restoreEnclosureRows(snapshot.enclosureRows);
+    else setEnclosures(snapshot.enclosures);
     setCopyTos(snapshot.copyTos);
     setDistList(snapshot.distList);
     setFormKey(prev => prev + 1);
-  }, [setFormData, setParagraphs, setVias, setReferences, setEnclosures, setCopyTos, setDistList, setFormKey]);
+  }, [setFormData, setParagraphs, setVias, setReferences, setEnclosures, setCopyTos, setDistList, setFormKey, restoreEnclosureRows]);
 
   const undo = useCallback(() => {
-    const snapshot = past.current.pop();
-    if (!snapshot) return;
-    future.current.push(structuredClone(currentRef.current));
-    applySnapshot(snapshot);
+    const now = structuredClone(currentRef.current);
+    if (same(past.current[past.current.length - 1], now)) past.current.pop();
+    const snapshot = past.current[past.current.length - 1];
+    if (!snapshot) {
+      past.current.push(now);
+      return;
+    }
+    future.current.push(now);
+    applySnapshot(structuredClone(snapshot));
     syncFlags();
   }, [applySnapshot]);
 
   const redo = useCallback(() => {
     const snapshot = future.current.pop();
     if (!snapshot) return;
-    past.current.push(structuredClone(currentRef.current));
-    applySnapshot(snapshot);
+    const now = structuredClone(currentRef.current);
+    if (!same(past.current[past.current.length - 1], now)) past.current.push(now);
+    past.current.push(snapshot);
+    applySnapshot(structuredClone(snapshot));
     syncFlags();
   }, [applySnapshot]);
 

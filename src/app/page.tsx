@@ -196,6 +196,12 @@ function NavalLetterGeneratorInner() {
     });
   }, []);
 
+  // Undo puts rows back with their files. A file deleted since then is
+  // gone, so its row returns unbound rather than pointing at nothing.
+  const restoreEnclosureRows = useCallback((rows: EnclosureRow[]) => {
+    setEnclosureRows(rows.map(r => (r.fileId && !enclosureFiles.has(r.fileId) ? { ...r, fileId: undefined } : r)));
+  }, [enclosureFiles]);
+
   // ENC: restores rows + files from a saved document or recovery copy.
   // Files resolve by fileId (sibling saves of one session share bytes);
   // a missing file strips its binding and reports, never silently.
@@ -1252,7 +1258,7 @@ function NavalLetterGeneratorInner() {
   const letterHistory = useUndoHistory({
     formData, paragraphs, vias, references, enclosures, copyTos, distList,
     setFormData, setParagraphs, setVias, setReferences, setEnclosures, setCopyTos, setDistList,
-    setFormKey,
+    setFormKey, enclosureRows, restoreEnclosureRows,
   });
   // A Volume keeps its own document and history in useVolumeStore; route the
   // header Undo/Redo and Ctrl+Z / Ctrl+Y there while a Volume is open.
