@@ -193,3 +193,28 @@ describe('an uploaded letter under a same-page endorsement', () => {
     expect([fonts.has(PDFName.of('AA')), fonts.has(PDFName.of('A'))]).toEqual([true, true]);
   });
 });
+
+describe('which actions survive', () => {
+  const survives = async (action: Record<string, unknown>) => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    const ctx = doc.context;
+    const bookmark = ctx.obj({ A: ctx.obj(action as Parameters<typeof ctx.obj>[0]) }) as PDFDict;
+    ctx.register(bookmark);
+    sanitizePdfActions(doc);
+    return bookmark.has(PDFName.of('A'));
+  };
+  const link = (uri: string) => ({ S: 'URI', URI: PDFString.of(uri) });
+
+  it('a page jump, a viewer command, and web or mail links', async () => {
+    for (const action of [{ S: 'GoTo' }, { S: 'Named', N: 'NextPage' }, link('https://www.marines.mil/'), link('mailto:a@example.mil'), link('www.marines.mil')]) {
+      expect(await survives(action), JSON.stringify(action.S)).toBe(true);
+    }
+  });
+
+  it('nothing else, including a media action carrying a script and a disguised scheme', async () => {
+    for (const action of [{ S: 'Rendition', JS: PDFString.of('app.alert(1)') }, { S: 'Movie' }, { S: 'SomethingNew' }, link('file:///C:/x.exe'), link('java\tscript:alert(1)')]) {
+      expect(await survives(action), JSON.stringify(action.S)).toBe(false);
+    }
+  });
+});

@@ -9,7 +9,7 @@
  * before its pages are copied: the catalog's /OpenAction and /AA go,
  * the document-level scripts under /Names /JavaScript go,
  * every page's /AA goes, and an annotation whose action subtype is
- * one of the dangerous set loses its /A (the annotation itself stays,
+ * not one of the safe set loses its /A (the annotation itself stays,
  * so the page looks the same). A plain https /URI link survives.
  *
  * A same-page endorsement keeps the uploaded file itself, not copies of
@@ -18,15 +18,14 @@
  */
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, PDFString, PDFHexString } from 'pdf-lib';
 
-/** Action subtypes never carried into an export (ISO 32000-1 table 198). */
-const DANGEROUS_ACTIONS = new Set([
-  'Launch',
-  'JavaScript',
-  'SubmitForm',
-  'ImportData',
-  'GoToR',
-  'GoToE',
-]);
+/**
+ * The only action subtypes carried into an export: a jump within the file,
+ * a viewer command such as NextPage, and a link (ISO 32000-1 table 198).
+ * A list of what to keep, because every list of what to drop missed one.
+ */
+const SAFE_ACTIONS = new Set(['GoTo', 'Named', 'URI']);
+/** A link with any other scheme goes. One with no scheme ("www.marines.mil") stays. */
+const SAFE_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
 
 const A = PDFName.of('A');
 const AA = PDFName.of('AA');
@@ -45,10 +44,13 @@ function isDangerousAction(action: unknown, seen = new Set<PDFDict>()): boolean 
   seen.add(action);
   const subtype = action.lookup(S);
   const name = subtype instanceof PDFName ? subtype.decodeText() : '';
-  if (DANGEROUS_ACTIONS.has(name)) return true;
+  // No subtype: not an action, such as a font a page happens to call "A".
+  if (name && !SAFE_ACTIONS.has(name)) return true;
   if (name === 'URI') {
-    const uri = stringValue(action.lookup(URI));
-    if (uri && /^\s*javascript:/i.test(uri)) return true;
+    // Viewers ignore whitespace and control characters inside a scheme.
+    const uri = (stringValue(action.lookup(URI)) ?? '').replace(/[\x00-\x20]/g, '');
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(uri)?.[1].toLowerCase();
+    if (scheme && !SAFE_SCHEMES.has(scheme)) return true;
   }
   const next = action.lookup(NEXT);
   if (next instanceof PDFDict) return isDangerousAction(next, seen);
