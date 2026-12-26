@@ -136,3 +136,21 @@ describe('handleCopyAMHS (P6-10)', () => {
     expect(result.current.toast).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(/copied/i) }));
   });
 });
+
+describe('enclosure files', () => {
+  it('do not carry over from the open document into one that brings none', () => {
+    const onEnclosureBindings = vi.fn();
+    const noop = vi.fn();
+    const { result } = renderHook(() => useImportExport({
+      formData: blank('basic'), setFormData: noop, paragraphs: [], setParagraphs: noop, vias: [], setVias: noop,
+      references: [], setReferences: noop, enclosures: [], setEnclosures: noop, copyTos: [], setCopyTos: noop,
+      distList: [], setDistList: noop, setFormKey: noop, setValidation: noop, savedLetters: [], toast: noop,
+      onEnclosureBindings,
+    } as unknown as Parameters<typeof useImportExport>[0]));
+
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'basic' }, enclosures: ['(1) Duty log', 'Photo'] } }));
+
+    const rows = onEnclosureBindings.mock.calls[0]?.[0] as { key: string; title: string; fileId?: string }[];
+    expect(rows.map((r) => [r.title, r.fileId])).toEqual([['Duty log', undefined], ['Photo', undefined]]);
+  });
+});

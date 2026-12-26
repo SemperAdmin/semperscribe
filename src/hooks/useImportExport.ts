@@ -1,6 +1,7 @@
 'use client';
 
 import { stripCitationPrefix, stripCitationPrefixes } from '@/lib/citation-prefix';
+import { newRow } from '@/lib/enclosure-rows';
 import { useCallback } from 'react';
 import { FormData, ParagraphData, ValidationState } from '@/types';
 import { generateShareableUrl, generateEncryptedShareUrl, copyToClipboard, ShareableState } from '@/lib/url-state';
@@ -152,6 +153,11 @@ export function useImportExport(deps: ImportExportDeps) {
       if (data.enclosureBindings && onEnclosureBindings) {
         onEnclosureBindings(data.enclosureBindings.map((b: { title?: unknown }) =>
           typeof b?.title === 'string' ? { ...b, title: stripCitationPrefix(b.title) } : b));
+      } else if (incomingEnclosures && onEnclosureBindings) {
+        // A template or .nldp carries titles only. Without this, the files
+        // of the document being replaced stayed attached by position and
+        // went out inside the new one.
+        onEnclosureBindings(stripCitationPrefixes(incomingEnclosures).map((title) => newRow(title)));
       }
 
       // 1.2: Volume travels as its own payload (see nldp-format.ts) since
