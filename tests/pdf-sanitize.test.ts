@@ -150,7 +150,15 @@ describe('an uploaded letter under a same-page endorsement', () => {
     const doc = hostile ? await PDFDocument.load(await hostilePdf()) : await PDFDocument.create();
     const page = hostile ? doc.getPage(0) : doc.addPage([612, 792]);
     page.drawText(text, { x: 72, y: 700, size: 12, font: await doc.embedFont(StandardFonts.TimesRoman) });
-    if (hostile) doc.addJavaScript('onload', 'app.alert(1)');
+    if (hostile) {
+      doc.addJavaScript('onload', 'app.alert(1)');
+      const ctx = doc.context;
+      const js = () => ctx.obj({ S: 'JavaScript', JS: PDFString.of('app.alert(1)') });
+      const field = ctx.register(ctx.obj({ T: PDFString.of('parent'), Kids: [], AA: ctx.obj({ K: js() }) }));
+      doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [field], XFA: PDFString.of('<xdp/>') }));
+      const bookmark = ctx.register(ctx.obj({ Title: PDFString.of('Page 1'), A: js() }));
+      doc.catalog.set(PDFName.of('Outlines'), ctx.obj({ First: bookmark, Last: bookmark, Count: 1 }));
+    }
     return doc.save();
   }
   const documentScripts = async (bytes: Uint8Array) =>
@@ -165,5 +173,23 @@ describe('an uploaded letter under a same-page endorsement', () => {
     expect([found.pageAA, found.catalogOpenAction, found.catalogAA, found.annotAA]).toEqual([false, false, false, 0]);
     expect(found.annotSubtypes).toEqual(['URI']);
     expect(await documentScripts(result.bytes)).toBe(false);
+    // The form field, the bookmark and the page text stay; their scripts go.
+    const { catalog } = await PDFDocument.load(result.bytes);
+    const form = catalog.lookup(PDFName.of('AcroForm'), PDFDict);
+    const field = form.lookup(PDFName.of('Fields'), PDFArray).lookup(0, PDFDict);
+    const bookmark = catalog.lookup(PDFName.of('Outlines'), PDFDict).lookup(PDFName.of('First'), PDFDict);
+    expect(form.has(PDFName.of('XFA'))).toBe(false);
+    expect([field.has(PDFName.of('T')), field.has(PDFName.of('AA'))]).toEqual([true, false]);
+    expect([bookmark.has(PDFName.of('Title')), bookmark.has(PDFName.of('A'))]).toEqual([true, false]);
+  });
+
+  it('keeps a font that happens to be named AA', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.TimesRoman);
+    const fonts = doc.context.obj({ AA: font.ref, A: font.ref });
+    doc.addPage().node.set(PDFName.of('Resources'), doc.context.obj({ Font: fonts }));
+    await doc.flush();
+    expect(sanitizePdfActions(doc)).toBe(0);
+    expect([fonts.has(PDFName.of('AA')), fonts.has(PDFName.of('A'))]).toEqual([true, true]);
   });
 });

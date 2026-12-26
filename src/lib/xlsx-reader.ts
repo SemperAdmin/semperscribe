@@ -17,6 +17,9 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 5000;
 /** Excel's own limit, column XFD. Rows are sized by their last column, so a reference past it can exhaust memory. */
 const MAX_COLUMNS = 16_384;
+/** Total cells held at once, blanks included: far past any roster, well inside a tab's memory. */
+const MAX_CELLS = 1_000_000;
+const TOO_MANY_CELLS = 'The roster sheet is too wide or too long to read. Copy only the roster columns to a new workbook and try again.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Built-in number formats that display a date (ECMA-376 Part 1, 18.8.30). */
@@ -135,6 +138,7 @@ export async function parseXlsx(data: ArrayBuffer): Promise<CsvParseResult> {
     return v; // number as stored, formula string (str), error (e)
   };
 
+  let cells = 0;
   const grid: { rowNumber: number; values: string[] }[] = [];
   for (const row of elements(sheet, 'row')) {
     const values: string[] = [];
@@ -149,6 +153,8 @@ export async function parseXlsx(data: ArrayBuffer): Promise<CsvParseResult> {
       next = col + 1;
     }
     const filled = Array.from(values, v => v ?? '');
+    cells += filled.length;
+    if (cells > MAX_CELLS) return fail(TOO_MANY_CELLS);
     if (filled.some(v => v.trim() !== '')) {
       grid.push({ rowNumber: Number(row.getAttribute('r')) || grid.length + 1, values: filled });
     }
@@ -162,6 +168,8 @@ export async function parseXlsx(data: ArrayBuffer): Promise<CsvParseResult> {
   const headerRow = grid[0].values;
   let width = headerRow.length;
   while (width > 0 && headerRow[width - 1].trim() === '') width--;
+  // Every row becomes a record with every header.
+  if (width * grid.length > MAX_CELLS) return fail(TOO_MANY_CELLS);
   const headers = headerRow.slice(0, width).map(h => h.trim().toUpperCase());
 
   const errors: string[] = [];

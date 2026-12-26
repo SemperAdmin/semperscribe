@@ -11,8 +11,12 @@
  * every page's /AA goes, and an annotation whose action subtype is
  * one of the dangerous set loses its /A (the annotation itself stays,
  * so the page looks the same). A plain https /URI link survives.
+ *
+ * A same-page endorsement keeps the uploaded file itself, not copies of
+ * its pages, so form fields and bookmarks come along too. Every object in
+ * the file is walked for those, and a dynamic form's /XFA part goes.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, PDFHexString } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, PDFString, PDFHexString } from 'pdf-lib';
 
 /** Action subtypes never carried into an export (ISO 32000-1 table 198). */
 const DANGEROUS_ACTIONS = new Set([
@@ -97,5 +101,27 @@ export function sanitizePdfActions(doc: PDFDocument): number {
       }
     }
   }
+  const form = doc.catalog.lookup(PDFName.of('AcroForm'));
+  if (form instanceof PDFDict && form.delete(PDFName.of('XFA'))) removed += 1;
+
+  // Form fields, bookmarks and anything else holding an action.
+  const clean = (value: unknown): void => {
+    if (value instanceof PDFStream) return clean(value.dict);
+    if (value instanceof PDFArray) return value.asArray().forEach(clean);
+    if (!(value instanceof PDFDict)) return;
+    // Names inside a resource dictionary can also read "AA", so /AA goes
+    // here only when it holds an action.
+    const triggers = value.lookup(AA);
+    if (triggers instanceof PDFDict && triggers.keys().some((key) => isDangerousAction(triggers.lookup(key)))) {
+      value.delete(AA);
+      removed += 1;
+    }
+    if (isDangerousAction(value.lookup(A))) {
+      value.delete(A);
+      removed += 1;
+    }
+    value.values().forEach(clean);
+  };
+  for (const [, object] of doc.context.enumerateIndirectObjects()) clean(object);
   return removed;
 }

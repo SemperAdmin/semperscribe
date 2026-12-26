@@ -152,4 +152,16 @@ describe('a cell reference no Excel sheet can hold', () => {
       expect(bad.errors).toEqual([expect.stringMatching(/cell reference/)]);
     }
   });
+
+  it('is not a way to fill memory with wide blank rows or a wide header', async () => {
+    const cell = (ref: string, text: string) => `<c r="${ref}" t="str"><v>${text}</v></c>`;
+    const rows = (n: number, body: (r: number) => string) => Array.from({ length: n }, (_, i) => `<row r="${i + 2}">${body(i + 2)}</row>`).join('');
+    const header = `<row r="1">${cell('A1', 'NAME')}</row>`;
+    const wideRows = await parseXlsx(await workbook(header + rows(100, (r) => cell(`A${r}`, 'DOE') + cell(`XFD${r}`, 'x'))));
+    const wideHeader = await parseXlsx(await workbook(`<row r="1">${cell('A1', 'NAME')}${cell('XFD1', 'x')}</row>` + rows(100, (r) => cell(`A${r}`, 'DOE'))));
+    for (const result of [wideRows, wideHeader]) {
+      expect(result.rows).toEqual([]);
+      expect(result.errors).toEqual([expect.stringMatching(/too wide or too long/)]);
+    }
+  });
 });

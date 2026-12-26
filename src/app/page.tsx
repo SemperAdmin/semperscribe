@@ -406,7 +406,7 @@ function NavalLetterGeneratorInner() {
 
   // Live preview (debounced PDF regeneration) via hook. ENC: the
   // preview merges bound enclosure files, so it shows the full package.
-  const { previewUrl, previewBlob, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError } = useLivePreview(
+  const { previewUrl, previewBlob, previewData, previewKind, previewFieldValues, isGeneratingPreview, updatePreview, applySignatureFields, samePageStatus, previewError } = useLivePreview(
     documentData,
     { enclosureRows, enclosureFiles, attachmentCoverPages },
     resolveSamePageHost,
@@ -1510,7 +1510,7 @@ function NavalLetterGeneratorInner() {
       isGeneratingPreview={isGeneratingPreview}
       onExportDocx={() => generateDocument('docx')}
       onGeneratePdf={() => generateDocument('pdf')}
-      onBeforePrint={() => clearedForExport({ formData, vias, references, enclosures, copyTos, paragraphs, distList })}
+      onBeforePrint={() => clearedForExport(previewData ?? documentData)}
       onSave={saveLetter}
       paragraphs={paragraphs}
       onLoadDraft={handleLoadDraftFresh}
