@@ -75,13 +75,6 @@ interface OpenAICompatibleBody {
   max_tokens: number;
 }
 
-function joinSystem(req: GunnyRequest): string {
-  return req.messages
-    .filter(m => m.role === 'system')
-    .map(m => m.content)
-    .join('\n\n');
-}
-
 // GenAI.mil: the DoD GenAI gateway. OpenAI-compatible chat completions
 // (Bearer auth, POST /v1/chat/completions).
 //

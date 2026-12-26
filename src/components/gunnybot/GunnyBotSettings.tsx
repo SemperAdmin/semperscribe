@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useSyncedState } from '@/hooks/useSyncedState';
 import { Label } from '@/components/ui/label';
