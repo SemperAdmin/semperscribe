@@ -1,0 +1,107 @@
+{
+  "metadata": {
+    "packageId": "nldp_template_investigation-extension-request",
+    "formatVersion": "1.0.0",
+    "createdAt": "2026-02-10T21:29:17.964Z",
+    "author": {
+      "name": "System Template",
+      "unit": "HQMC"
+    },
+    "package": {
+      "title": "Investigation Extension Request",
+      "description": "The investigating officer's request for more time, with the convening authority's decision on the same page. Written from JAGMAN 0206d; the JAGMAN has no sample for this letter.",
+      "subject": "EXTENSION REQUEST FOR COMMAND INVESTIGATION",
+      "documentType": "endorsement",
+      "tags": [
+        "template",
+        "standard"
+      ]
+    },
+    "checksums": {
+      "dataHash": "",
+      "crc32": ""
+    }
+  },
+  "data": {
+    "formData": {
+      "line1": "",
+      "line1b": "",
+      "line2": "",
+      "line3": "",
+      "endorsementLevel": "FIRST",
+      "basicLetterReference": "",
+      "referenceWho": "",
+      "referenceType": "",
+      "referenceDate": "",
+      "startingReferenceLevel": "a",
+      "startingEnclosureNumber": "1",
+      "startingPageNumber": 1,
+      "previousPackagePageCount": 0,
+      "headerType": "USMC",
+      "bodyFont": "times",
+      "accentColor": "black",
+      "documentType": "endorsement",
+      "ssic": "5830",
+      "basicLetterSsic": "5830",
+      "originatorCode": "S-3",
+      "date": "15 Jan 27",
+      "from": "Captain Sample A. Marine 0000000000/0000 USMC",
+      "samePageOmitsIdentification": true,
+      "to": "Commanding Officer, Unit Name",
+      "subj": "EXTENSION REQUEST FOR COMMAND INVESTIGATION",
+      "endorsementPlacement": "same-page",
+      "sig": "S. A. MARINE",
+      "delegationText": "",
+      "samePageEndorsement": {
+        "from": "Commanding Officer, Unit Name",
+        "to": "Captain Sample A. Marine 0000000000/0000 USMC",
+        "vias": [],
+        "originatorCode": "CO",
+        "date": "16 Jan 27",
+        "paragraphs": [
+          {
+            "id": 1,
+            "level": 1,
+            "content": "(Approved / Disapproved). The report is due (date). Record this extension in the preliminary statement of your report."
+          }
+        ],
+        "sig": "I. M. COMMANDER",
+        "delegationText": "",
+        "copyTos": [],
+        "references": [],
+        "enclosures": [],
+        "addressingEdited": false,
+        "basicLetterReference": ""
+      }
+    },
+    "vias": [],
+    "references": [
+      "JAGINST 5800.7G (JAGMAN), Chapter II",
+      "CO, Unit Name ltr 5830 CO of 26 Dec 26"
+    ],
+    "enclosures": [],
+    "copyTos": [],
+    "paragraphs": [
+      {
+        "id": 1,
+        "level": 1,
+        "content": "Per references (a) and (b), I request an extension of the due date for the subject investigation from (current due date) to (requested due date)."
+      },
+      {
+        "id": 2,
+        "level": 1,
+        "content": "The extension is needed because (reason)."
+      },
+      {
+        "id": 3,
+        "level": 1,
+        "content": "Work completed: (summary). Work remaining: (summary)."
+      },
+      {
+        "id": 4,
+        "level": 1,
+        "content": "Death case only: This request was coordinated with (next reviewing authority) on (date)."
+      }
+    ]
+  }
+}
