@@ -228,6 +228,8 @@ export function HeaderActions({
     unitTotal,
     typeFilterOn,
     setTypeFilterOn,
+    category,
+    setCategory,
     typeMatchCount,
     searchQuery,
     setSearchQuery,
@@ -398,7 +400,7 @@ export function HeaderActions({
               type="button"
               role="switch"
               aria-checked={typeFilterOn}
-              disabled={!documentType}
+              disabled={!documentType || Boolean(category)}
               onClick={() => setTypeFilterOn(on => !on)}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-50',
@@ -410,11 +412,28 @@ export function HeaderActions({
               <Filter className="w-3 h-3" />
               Matches this document type
             </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={category === 'investigations'}
+              onClick={() => setCategory(category ? undefined : 'investigations')}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
+                category
+                  ? 'border-primary/50 bg-primary/10 text-primary'
+                  : 'border-border text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Filter className="w-3 h-3" />
+              Investigations
+            </button>
             <p className="text-xs text-muted-foreground" data-testid="template-filter-label">
-              {typeFilterOn && documentType
+              {category
+                ? `Showing ${globalTemplates.length + unitTemplates.length} of ${globalTotal + unitTotal}, investigations only.`
+                : typeFilterOn && documentType
                 ? `Showing ${globalTemplates.length + unitTemplates.length} of ${globalTotal + unitTotal}, filtered to ${documentType}.`
                 : `Showing ${globalTemplates.length + unitTemplates.length} of ${globalTotal + unitTotal}, every document type.`}
-              {documentType && (
+              {documentType && !category && (
                 <span> {typeMatchCount} match this document type.</span>
               )}
             </p>
@@ -441,7 +460,7 @@ export function HeaderActions({
                   templates={globalTemplates}
                   onSelect={handleTemplateSelect}
                   documentType={documentType}
-                  typeFilterOn={typeFilterOn}
+                  typeFilterOn={typeFilterOn && !category}
                 />
               </TabsContent>
               <TabsContent value="unit" className="mt-0">
@@ -449,7 +468,7 @@ export function HeaderActions({
                   templates={unitTemplates}
                   onSelect={handleTemplateSelect}
                   documentType={documentType}
-                  typeFilterOn={typeFilterOn}
+                  typeFilterOn={typeFilterOn && !category}
                 />
               </TabsContent>
             </div>

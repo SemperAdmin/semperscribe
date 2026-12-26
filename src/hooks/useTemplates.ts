@@ -9,6 +9,8 @@ export interface Template {
   unitName?: string;
   unitCode?: string;
   documentType?: string;
+  /** Cuts across document types, e.g. 'investigations'. */
+  category?: string;
   url: string;
 }
 
@@ -38,8 +40,11 @@ export function templateMatchesDocumentType(t: Template, documentType: string): 
  * filter on returns matches of this type, and turning the filter off
  * searches every template in the index.
  */
-export function templateMatches(t: Template, searchQuery: string, documentType?: string): boolean {
-  if (documentType && !templateMatchesDocumentType(t, documentType)) return false;
+export function templateMatches(t: Template, searchQuery: string, documentType?: string, category?: string): boolean {
+  // A category spans document types, so it replaces the type filter.
+  if (category) {
+    if (t.category !== category) return false;
+  } else if (documentType && !templateMatchesDocumentType(t, documentType)) return false;
 
   const q = searchQuery.trim().toLowerCase();
   if (q.length === 0) return true;
@@ -59,6 +64,7 @@ export function useTemplates({ documentType, currentUnitCode, currentUnitName }:
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [category, setCategory] = useState<string | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<'global' | 'unit'>('global');
 
   useEffect(() => {
@@ -109,16 +115,16 @@ export function useTemplates({ documentType, currentUnitCode, currentUnitName }:
   const activeType = typeFilterOn && documentType ? documentType : undefined;
 
   const filteredGlobalTemplates = useMemo(
-    () => globalTemplates.filter(t => templateMatches(t, searchQuery, activeType)),
-    [globalTemplates, searchQuery, activeType],
+    () => globalTemplates.filter(t => templateMatches(t, searchQuery, activeType, category)),
+    [globalTemplates, searchQuery, activeType, category],
   );
 
   // Unit templates: every match of the search and type query. The
   // original UI had a "Match Selected Unit" toggle; nothing here
   // prioritises the user's unit yet.
   const filteredUnitTemplates = useMemo(
-    () => unitTemplates.filter(t => templateMatches(t, searchQuery, activeType)),
-    [unitTemplates, searchQuery, activeType],
+    () => unitTemplates.filter(t => templateMatches(t, searchQuery, activeType, category)),
+    [unitTemplates, searchQuery, activeType, category],
   );
 
   return {
@@ -130,6 +136,8 @@ export function useTemplates({ documentType, currentUnitCode, currentUnitName }:
     typeFilterOn,
     setTypeFilterOn,
     typeMatchCount,
+    category,
+    setCategory,
     isLoading,
     error,
     searchQuery,
