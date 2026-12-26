@@ -152,5 +152,20 @@ describe('enclosure files', () => {
 
     const rows = onEnclosureBindings.mock.calls[0]?.[0] as { key: string; title: string; fileId?: string }[];
     expect(rows.map((r) => [r.title, r.fileId])).toEqual([['Duty log', undefined], ['Photo', undefined]]);
+
+    // Most form templates have no lists at all.
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'navmc10922' } } }));
+    expect(onEnclosureBindings.mock.calls[1]?.[0]).toEqual([]);
+  });
+
+  it('resets every list the incoming document leaves out', () => {
+    const lists = { setParagraphs: vi.fn(), setVias: vi.fn(), setReferences: vi.fn(), setEnclosures: vi.fn(), setCopyTos: vi.fn(), setDistList: vi.fn() };
+    const { result } = renderHook(() => useImportExport({
+      ...lists, formData: blank('basic'), setFormData: vi.fn(), setFormKey: vi.fn(), setValidation: vi.fn(), savedLetters: [], toast: vi.fn(),
+    } as unknown as Parameters<typeof useImportExport>[0]));
+    act(() => result.current.handleImport({ data: { formData: { documentType: 'navmc10922' } } }));
+    const { setParagraphs, ...rest } = lists;
+    expect(setParagraphs).toHaveBeenCalledWith([{ id: 1, level: 1, content: '', acronymError: '' }]);
+    for (const set of Object.values(rest)) expect(set).toHaveBeenCalledWith(['']);
   });
 });
