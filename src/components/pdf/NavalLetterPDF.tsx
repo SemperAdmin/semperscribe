@@ -705,7 +705,9 @@ export function NavalLetterPDF({
   // P4.3: SECNAV instruction/notice join the directive path.
   const isSecnav = isSecnavDirective(formData.documentType);
   const isDirective = formData.documentType === 'mco' || formData.documentType === 'bulletin' || formData.documentType === 'change-transmittal' || isSecnav;
-  const paragraphsUnmarked = paragraphs.filter((p) => p.content.trim() || (isDirective && p.title && p.title.trim()));
+  // A heading with no text of its own still prints and takes its number,
+  // on every type. Dropping it renumbered the paragraphs after it.
+  const paragraphsUnmarked = paragraphs.filter((p) => p.content.trim() || p.title?.trim());
   // P2: portion prefixes prepend to content so wrapping and indent
   // math see the real line (DoDM 5200.01 V2 portion convention).
   const paragraphsWithContent = markingsOn && classification.portionMarking

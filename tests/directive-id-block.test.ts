@@ -172,9 +172,12 @@ describe('P4.2 — continuation header geometry (audit line 160)', () => {
     const blob = await generateDocxBlob(mcoForm(), [], [], [], [], LONG_BODY, []);
     const zip = await JSZip.loadAsync(await blob.arrayBuffer());
     const header = await (zip.file(/word\/header\d*\.xml/)[0]).async('string');
-    // Spacer paragraph with 480 after precedes the ID table; band
-    // origin (w:header) is 720 twips => first stack line at 1440.
-    const spacerIdx = header.indexOf('<w:spacing w:after="480"/>');
+    // The spacer precedes the ID table: a line of exactly 240 twips and
+    // 480 after. Band origin (w:header) is 720 => first stack line at 1440.
+    const spacing = /<w:spacing [^>]*w:after="480"[^>]*>/.exec(header);
+    const spacerIdx = spacing?.index ?? -1;
+    expect(spacing?.[0]).toContain('w:line="240"');
+    expect(spacing?.[0]).toContain('w:lineRule="exact"');
     const tableIdx = header.indexOf('<w:tbl>');
     expect(spacerIdx, 'spacer present').toBeGreaterThan(-1);
     expect(tableIdx, 'ID table present').toBeGreaterThan(-1);

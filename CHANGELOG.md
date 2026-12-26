@@ -23,6 +23,13 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- Word exports are US Letter. No page size was set, so letters, papers and directives came out on A4 and wrapped and paged differently from the PDF.
+- Blank lines in Word exports are full 12 point lines, so spacing matches the PDF. They were 10 point. The letterhead, continuation header and heading gaps now sit where the PDF puts them.
+- Information, position and decision papers in Word carry the originator code, date, references and enclosures or tabs. They were left out.
+- A position paper in Word prints its decision block once. It printed twice.
+- An order in Word lists its required reports when a paragraph also says "Reports Required". The list was dropped.
+- DLA letters and memorandums in Word have one blank line between paragraphs, not two.
+- The PDF prints a heading that has no text of its own on every document type. Outside directives it was dropped and the paragraphs after it were renumbered.
 - Scripts and actions inside a letter uploaded for a same-page endorsement no longer reach the exported PDF. They were kept when the endorsement fit on the signature page, and document-level scripts were kept either way.
 - A batch roster (.xlsx) with a cell reference past Excel's last column is refused with a message. It could exhaust memory and close the tab.
 - Print in the live preview shows the same sensitive-data warning an export does.
