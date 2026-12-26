@@ -32,6 +32,7 @@ import {
 } from '@/lib/document-library';
 import { FormData, ParagraphData } from '@/types';
 import { randomId } from '@/lib/random-id';
+import { LOCKING_SESSION_PREFIX, locksAvailable } from '@/lib/session-locks';
 import { tlaDraftTitle } from '@/lib/tla';
 import { dependentRows, rowHasContent, spouseRow } from '@/lib/navmc11106-rules';
 
@@ -95,6 +96,8 @@ const TAB_ID = randomId();
 
 let memorySessionId: string | null = null;
 
+const newSessionId = () => `${locksAvailable() ? LOCKING_SESSION_PREFIX : ''}${randomId()}`;
+
 function readStoredSessionId(): string | null {
   try {
     return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SESSION_STORAGE_KEY) : null;
@@ -120,7 +123,7 @@ export function getAutosaveSessionId(): string {
     return stored;
   }
   if (memorySessionId) return memorySessionId;
-  const id = randomId();
+  const id = newSessionId();
   storeSessionId(id);
   return id;
 }
@@ -132,7 +135,7 @@ export function getAutosaveSessionId(): string {
  * stays under the old id, untouched, and this tab writes under the new.
  */
 export function rotateAutosaveSession(): string {
-  const id = randomId();
+  const id = newSessionId();
   storeSessionId(id);
   return id;
 }
