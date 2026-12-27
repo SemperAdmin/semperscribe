@@ -1,7 +1,7 @@
 /**
  * The routing and decision block of a position or decision paper, as data.
  * The PDF and Word emitters both draw this, so neither can carry a line
- * the other lacks.
+ * the other lacks. Layout follows MCO 5216.20B Figures 13-4 to 13-6.
  */
 import type { FormData, ParagraphData } from '@/types';
 import { indexToRefLetter } from '@/lib/reference-letters';
@@ -10,13 +10,10 @@ export interface DecisionRow {
   /** "G-1 recommends:" or "CG decision:". */
   label: string;
   options: string[];
-  bold: boolean;
-  /** An extra blank line above the final decision. */
-  gapBefore: boolean;
 }
 
 export interface DecisionGroup {
-  /** "a.  Buy it." when the paper puts several recommendations. */
+  /** "a.  Buy it." when the paper puts several recommendations. Indented as a subparagraph. */
   item?: string;
   rows: DecisionRow[];
 }
@@ -34,11 +31,9 @@ export function decisionBlock(formData: FormData): DecisionGroup[] {
   const rows: DecisionRow[] = (grid.recommenders ?? []).map((rec: { role: string; options?: string[] }) => ({
     label: `${rec.role} recommends:`,
     options: (rec.options ?? []).map((option) => (asNoun ? AS_NOUN[option] ?? option : option)),
-    bold: false,
-    gapBefore: false,
   }));
   if (grid.finalDecision) {
-    rows.push({ label: `${grid.finalDecision.role} decision:`, options: grid.finalDecision.options ?? [], bold: several, gapBefore: several });
+    rows.push({ label: `${grid.finalDecision.role} decision:`, options: grid.finalDecision.options ?? [] });
   }
   if (!several) return rows.length > 0 ? [{ rows }] : [];
   return (grid.recommendationItems ?? []).map((item: { text: string }, index: number) => ({

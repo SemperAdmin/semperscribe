@@ -15,7 +15,7 @@ export const DecisionPaperTemplate: DocumentTemplate = {
     classification: 'UNCLASSIFIED',
 
     // Drafter Info
-    drafterName: 'Maj S. A. Rivera',
+    drafterName: 'S. A. Rivera',
     drafterRank: 'Maj',
     drafterOfficeCode: 'G-3/5',
     drafterPhone: '555-4321',
@@ -23,7 +23,7 @@ export const DecisionPaperTemplate: DocumentTemplate = {
     drafterAgency: 'II MEF',
 
     // Approver Info
-    approverName: 'Col D. W. Mitchell',
+    approverName: 'D. W. Mitchell',
     approverRank: 'Col',
     approverOfficeCode: 'G-3',
     approverPhone: '555-8765',

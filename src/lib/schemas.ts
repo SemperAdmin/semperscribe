@@ -2568,7 +2568,7 @@ const StaffingPaperFooterFields: FieldDefinition[] = [
     name: 'approverName',
     label: 'Approver Name',
     type: 'text',
-    placeholder: 'Col I. M. Boss',
+    placeholder: 'I. M. BOSS',
     className: 'md:col-span-1',
     description: 'Required for Position/Decision Papers'
   },

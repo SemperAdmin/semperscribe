@@ -23,6 +23,9 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- Decision paper headings are underlined in title case, as MCO 5216.20B Figure 13-3 shows and the other staffing papers already did. They were bold capitals.
+- A paper with several recommendations follows Figure 13-6: each item is indented as a subparagraph, and the final decision is plain, with no extra gap above it.
+- The sample information paper no longer lists enclosures, which the order says these papers do not refer to. The sample staffing papers no longer print a rank twice.
 - A position paper lists its enclosures as `Encl: (1)`, like the other staffing papers. It listed them as lettered tabs, a heading MCO 5216.20B does not have.
 - The form for all three staffing papers shows the Enclosures section. The papers printed enclosures that nobody could edit or remove.
 - A paper whose decision block nearly fills the page no longer gets a blank last page in Word, and the PDF no longer closes up the gaps in that block.

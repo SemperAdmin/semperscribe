@@ -15,16 +15,16 @@
  */
 
 /** Types whose headings carry no bold run. */
-const NO_BOLD = ['mco', 'moa', 'mou', 'information-paper', 'position-paper', 'volume'];
+const NO_BOLD = ['mco', 'moa', 'mou', 'information-paper', 'position-paper', 'decision-paper', 'volume'];
 
 /**
  * Types whose headings render as authored. Directives (MCO 5216.20B)
- * and the paper formats use Title Case; everything else keeps the
+ * and the staffing papers (its Figure 13-3) use Title Case; everything else keeps the
  * long-standing all-caps heading of the standard letter.
  */
 const NO_UPPERCASE = [
   'mco', 'bulletin', 'change-transmittal',
-  'moa', 'mou', 'information-paper', 'position-paper', 'volume',
+  'moa', 'mou', 'information-paper', 'position-paper', 'decision-paper', 'volume',
 ];
 
 /** Types whose headings carry no underline. */

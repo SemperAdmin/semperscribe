@@ -1327,16 +1327,15 @@ async function buildDocxParts(
   const decisionIndex = decisionGroups.length > 0 ? decisionBlockIndex(paragraphsWithContent) : -1;
   const decisionParagraphs = (): Paragraph[] => {
       const textWidth = PAGE_SIZE.width - (formData.isShortLetter ? 2 * 2880 : MARGIN_LEFT + MARGIN_RIGHT);
-      const lines: { runs: TextRun[]; signed?: boolean; after: number }[] = [];
+      const lines: { runs: TextRun[]; signed?: boolean; item?: boolean; after: number }[] = [];
       const widen = (gap: number) => { if (lines.length > 0) lines[lines.length - 1].after += gap; };
       decisionGroups.forEach((group, groupIndex) => {
           if (groupIndex > 0) widen(240);
-          if (group.item) lines.push({ runs: [new TextRun({ text: group.item, font, size: FONT_SIZE_BODY })], after: 240 });
+          if (group.item) lines.push({ runs: [new TextRun({ text: group.item, font, size: FONT_SIZE_BODY })], item: true, after: 240 });
           group.rows.forEach((row, rowIndex) => {
-              if (row.gapBefore) widen(240);
               (row.options.length > 0 ? row.options : ['']).forEach((option, optionIndex) => lines.push({
                   runs: [
-                      ...(optionIndex === 0 ? [new TextRun({ text: row.label, font, size: FONT_SIZE_BODY, bold: row.bold })] : []),
+                      ...(optionIndex === 0 ? [new TextRun({ text: row.label, font, size: FONT_SIZE_BODY })] : []),
                       ...(option ? [new TextRun({ text: `\t${option}\t\t`, font, size: FONT_SIZE_BODY })] : []),
                   ],
                   signed: Boolean(option),
@@ -1345,8 +1344,10 @@ async function buildDocxParts(
               if (rowIndex < group.rows.length - 1) widen(240);
           });
       });
-      return lines.map(({ runs, signed, after }, index) => new Paragraph({
+      return lines.map(({ runs, signed, item, after }, index) => new Paragraph({
           children: runs,
+          // Where the recommendation's own text starts, like any subparagraph.
+          ...(item ? { indent: { firstLine: relativeSpecs?.[decisionIndex]?.textStartTwips ?? 0 } } : {}),
           ...(signed ? {
               tabStops: [
                   { type: TabStopType.RIGHT, position: textWidth - 2160 },
