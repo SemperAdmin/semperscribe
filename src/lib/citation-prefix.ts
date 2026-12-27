@@ -2,8 +2,7 @@
  * Hand-typed citation prefixes on references and enclosures.
  *
  * The app letters references "(a)", "(b)" and numbers enclosures "(1)",
- * "(2)" itself (reference-letters.ts, NavalLetterPDF), and position
- * papers label enclosures Tab A, Tab B. A Marine who types or pastes
+ * "(2)" itself (reference-letters.ts, NavalLetterPDF). A Marine who types or pastes
  * "(a) MCO 1553.3B", or an imported document that carries
  * "Encl (1) Unit SOP", would otherwise print "(a) (a) MCO 1553.3B".
  * stripCitationPrefix removes that one leading prefix where the text

@@ -1271,14 +1271,7 @@ async function buildDocxParts(
         
         encls.forEach((encl, index) => {
             const num = startNum + index;
-            // A position paper has lettered tabs, not numbered enclosures.
-            const tabLetter = String.fromCharCode(65 + index);
-            const tabLead = index === 0 ? 'Tab:' : '';
-            const enclLabel = !isPositionPaper
-                ? getEnclSpacing(num, index, formData.bodyFont)
-                : formData.bodyFont === 'courier'
-                    ? `${tabLead.padEnd(7, '\u00A0')}${tabLetter}\u00A0\u00A0\u00A0`
-                    : `${tabLead}\t${tabLetter}\t`;
+            const enclLabel = getEnclSpacing(num, index, formData.bodyFont);
             
             let enclIndent;
             if (isDirective) {
@@ -1363,7 +1356,9 @@ async function buildDocxParts(
           } : {}),
           // One block on one page, as in the PDF.
           ...(index < lines.length - 1 ? { keepNext: true } : {}),
-          spacing: { ...(index === 0 ? { before: 240 } : {}), after: index < lines.length - 1 ? after : after + BLANK_LINE },
+          spacing: { ...(index === 0 ? { before: 240 } : {}), after: index < lines.length - 1 ? after
+              // Nothing follows on most papers, and a gap there can start a blank page.
+              : decisionIndex < paragraphsWithContent.length - 1 ? after + BLANK_LINE : 0 },
       }));
   };
 
