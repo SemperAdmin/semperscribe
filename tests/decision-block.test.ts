@@ -12,6 +12,8 @@ import { generateBasePDFBlob } from '@/lib/pdf-generator';
 import { generateDocxBlob } from '@/lib/docx-generator';
 import { decisionBlock } from '@/lib/decision-block';
 import { DOCUMENT_TYPES } from '@/lib/schemas';
+import { getExportFilename } from '@/lib/naval-format-utils';
+import { PUBLISHED_TEMPLATES } from '@/lib/templates';
 import { InformationPaperTemplate, PositionPaperTemplate } from '@/lib/templates/staffing-paper';
 import { DecisionPaperTemplate } from '@/lib/templates/decision-paper';
 import type { FormData, ParagraphData } from '@/types';
@@ -160,4 +162,14 @@ it.each([PositionPaperTemplate, InformationPaperTemplate, DecisionPaperTemplate]
 it('the sample information paper refers to no enclosures', () => {
   // MCO 5216.20B, Section 10, par. 1b(2): it is self-explanatory.
   expect((InformationPaperTemplate.defaultData as { enclosures?: string[] }).enclosures).toEqual([]);
+});
+
+it.each([PositionPaperTemplate, DecisionPaperTemplate])('the sample $name opens with Purpose, as in MCO 5216.20B Figure 13-3', ({ defaultData }) => {
+  // BLUF is how the figure says to write that paragraph, not its heading.
+  expect((defaultData as unknown as { paragraphs: ParagraphData[] }).paragraphs[0].title).toBe('Purpose');
+});
+
+it.each([['information-paper', 'Information Paper'], ['position-paper', 'Position Paper'], ['decision-paper', 'Decision Paper']])('a %s downloads under its own name and has a published sample', (documentType, name) => {
+  expect(getExportFilename(paper({ documentType }), 'pdf')).toBe(`${name} - A SUBJECT.pdf`);
+  expect(PUBLISHED_TEMPLATES[documentType].typeId).toBe(documentType);
 });

@@ -248,7 +248,7 @@ describe('Standard paragraph templates', () => {
       const paras = getStaffingPaperParagraphs();
       expect(paras).toHaveLength(4);
       const titles = paras.map(p => p.title);
-      expect(titles).toEqual(['Purpose', 'Main Points', 'Discussion', 'Recommendation']);
+      expect(titles).toEqual(['Purpose', 'Major Points', 'Discussion', 'Recommendation']);
     });
 
     it('all staffing paper paragraphs are mandatory', () => {
