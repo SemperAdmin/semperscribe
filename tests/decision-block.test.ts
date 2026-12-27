@@ -10,6 +10,7 @@ import { extractPdfTextLayout } from './golden/helpers';
 import { FIXTURE_FORM_DATA } from './golden/fixture';
 import { generateBasePDFBlob } from '@/lib/pdf-generator';
 import { generateDocxBlob } from '@/lib/docx-generator';
+import { decisionBlock } from '@/lib/decision-block';
 import type { FormData, ParagraphData } from '@/types';
 
 beforeAll(() => { registerNodeAssets(); });
@@ -42,7 +43,12 @@ const pdf = async (form: FormData, body = BODY) => {
   const items = (await extractPdfTextLayout(await generateBasePDFBlob(form, [], [], [], [], body, []))).filter((i) => i.text.trim());
   return items.sort((a, b) => a.page - b.page || Math.round(b.y - a.y) || a.x - b.x).map((i) => i.text).join('');
 };
-const between = (s: string) => s.slice(s.indexOf('1.Background'), s.indexOf('Noneneeded.') + 11);
+const between = (s: string) => {
+  const start = s.indexOf('1.Background');
+  const end = s.indexOf('Noneneeded.');
+  if (start === -1 || end === -1) throw new Error(`Body text not found in: ${s.slice(0, 200)}`);
+  return s.slice(start, end + 11);
+};
 
 describe.each(MODES)('decision block, %s', (decisionMode) => {
   it('reads the same in the PDF and in Word', async () => {
@@ -92,4 +98,10 @@ it('the CUI block sits beside the bottom marking in Word, and falls back above i
   // Held to the page center, since Word would center it left of the block.
   expect(beside).toMatch(/<w:tab w:val="center" w:pos="4680"\/>/);
   expect(await footer('A\nB\nC\nD')).not.toContain('<w:framePr');
+});
+
+it('letters recommendations past z', () => {
+  const recommendationItems = Array.from({ length: 28 }, (_, i) => ({ id: String(i), text: 'Item.' }));
+  const groups = decisionBlock(paper({ decisionMode: 'MULTIPLE_RECS', decisionGrid: { ...GRID, recommendationItems } }));
+  expect([0, 25, 26, 27].map((i) => groups[i].item?.split('.')[0])).toEqual(['a', 'z', 'aa', 'ab']);
 });

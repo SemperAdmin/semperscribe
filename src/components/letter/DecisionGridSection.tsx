@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Plus, Trash2, CheckSquare, List, Layers } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from "@/components/ui/textarea";
+import { indexToRefLetter } from '@/lib/reference-letters';
 
 interface DecisionGridData {
   recommenders: Array<{
@@ -263,9 +264,9 @@ export function DecisionGridSection({ data, mode, onDataChange, onModeChange }: 
                 
                 {(safeData.recommendationItems || []).map((item, idx) => (
                     <div key={item.id} className="flex gap-2 items-start">
-                        <span className="mt-3 text-sm font-mono font-bold text-muted-foreground">{String.fromCharCode(97 + idx)}.</span>
+                        <span className="mt-3 text-sm font-mono font-bold text-muted-foreground">{indexToRefLetter(idx + 1)}.</span>
                         <Textarea 
-                            aria-label={`Recommendation item ${String.fromCharCode(97 + idx)}`}
+                            aria-label={`Recommendation item ${indexToRefLetter(idx + 1)}`}
                             value={item.text} 
                             onChange={(e) => updateRecItem(idx, e.target.value)}
                             placeholder="Enter recommendation text..."

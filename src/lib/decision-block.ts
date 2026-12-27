@@ -4,6 +4,7 @@
  * the other lacks.
  */
 import type { FormData, ParagraphData } from '@/types';
+import { indexToRefLetter } from '@/lib/reference-letters';
 
 export interface DecisionRow {
   /** "G-1 recommends:" or "CG decision:". */
@@ -41,7 +42,7 @@ export function decisionBlock(formData: FormData): DecisionGroup[] {
   }
   if (!several) return rows.length > 0 ? [{ rows }] : [];
   return (grid.recommendationItems ?? []).map((item: { text: string }, index: number) => ({
-    item: `${String.fromCharCode(97 + index)}.\u00A0\u00A0${item.text}`,
+    item: `${indexToRefLetter(index + 1)}.\u00A0\u00A0${item.text}`,
     rows,
   }));
 }
