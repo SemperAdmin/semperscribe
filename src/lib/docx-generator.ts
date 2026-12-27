@@ -27,6 +27,7 @@ import {
   FrameWrap,
   HeightRule,
   LineRuleType,
+  LeaderType,
   type ISectionOptions,
 } from "docx";
 import { FormData, ParagraphData } from "@/types";
@@ -48,6 +49,7 @@ import { generateCitation } from "./citation";
 import { relativeIndentEngine, fixedLadderEngine, isCorrespondenceType, isDirectiveType } from "./indent-engine";
 import { resolveBodyFont, resolveHeaderType, isSecnavDirective } from "./font-policy";
 import { getHeadingStyle } from "./heading-policy";
+import { decisionBlock, decisionBlockIndex } from "./decision-block";
 import { getClassification, bannerText, paperMarking, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from "./classification";
 import { parseAndFormatDate, formatBusinessDate } from "./date-utils";
 import { DOC_SETTINGS, TAB_STOPS, INDENTS } from "./doc-settings";
@@ -106,9 +108,8 @@ const getHeaderColor = (colorName?: string) => {
 // implementation ignored both arguments, leaving blank-line height to
 // Word's default style (audit gap G2). The run alone does not size the
 // line in Word: documentStyles does.
-const createEmptyLine = (font?: string, size?: number, keepNext = false) => {
+const createEmptyLine = (font?: string, size?: number) => {
   return new Paragraph({
-    ...(keepNext ? { keepNext } : {}),
     children: [new TextRun({ text: "", font: font ?? DOC_SETTINGS.font, size: size ?? FONT_SIZE_BODY })],
   });
 };
@@ -230,13 +231,36 @@ async function buildDocxParts(
   });
   const bannerHeaderParagraphs = (): Paragraph[] => (bannersOn ? [classificationBannerParagraph()] : []);
   // CUI designation indicator block - page 1, lower right (DoDI 5200.48 para 3.4)
-  const cuiBlockParagraphs: Paragraph[] = markingsOn && needsCuiBlock(classification)
-    ? cuiBlockLines(classification).map((line) => new Paragraph({
-        children: [new TextRun({ text: line, font, size: 16 })],
-        alignment: AlignmentType.RIGHT,
-        spacing: { after: 0 },
-      }))
-    : [];
+  const cuiLines = markingsOn && needsCuiBlock(classification) ? cuiBlockLines(classification) : [];
+  // On a staffing paper it sits beside the bottom marking, ending 20pt from
+  // the page edge as in the PDF. Past five lines that would reach up into
+  // the text, so a longer block stays in the flow above the marking.
+  const CUI_LINE = 192;
+  const cuiFrameWidth = 4000;
+  const cuiBesideMarking = isStaffingPaper && !formData.isShortLetter && cuiLines.length > 0 && cuiLines.length <= 5;
+  // Word centers a line in the space the block leaves it. A tab stop holds
+  // the marking to the center of the page.
+  const tabCenteredMarking = () => new Paragraph({
+    children: [new TextRun({ text: `\t${paperMarking(formData)}`, font, size: FONT_SIZE_BODY, bold: true })],
+    tabStops: [{ type: TabStopType.CENTER, position: (PAGE_SIZE.width - MARGIN_LEFT - MARGIN_RIGHT) / 2 }],
+    spacing: { after: 0 },
+  });
+  const cuiBlockParagraphs: Paragraph[] = cuiLines.map((line) => new Paragraph({
+    children: [new TextRun({ text: line, font, size: 16 })],
+    alignment: AlignmentType.RIGHT,
+    spacing: { after: 0, ...(isStaffingPaper ? { line: CUI_LINE, lineRule: LineRuleType.EXACT } : {}) },
+    ...(cuiBesideMarking ? {
+      frame: {
+        type: 'absolute' as const,
+        width: cuiFrameWidth,
+        height: 0,
+        rule: HeightRule.AUTO,
+        wrap: FrameWrap.THROUGH,
+        anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.PAGE },
+        position: { x: PAGE_SIZE.width - MARGIN_RIGHT - cuiFrameWidth, y: PAGE_SIZE.height - 400 - cuiLines.length * CUI_LINE },
+      },
+    } : {}),
+  }));
   const sealBuffer = await getDoDSealBuffer(formData.headerType === 'DON' ? 'navy' : 'marine-corps'); // DLA uses marine-corps (DoD) seal
   // P4.3: SECNAV instruction/notice join the directive path (SECNAV
   // M-5215.1 delegates margins/letter geometry like MCO 5215.1K does).
@@ -640,9 +664,7 @@ async function buildDocxParts(
           children: [new TextRun({
               text: title,
               font,
-              bold: !isPositionPaper,
               size: FONT_SIZE_BODY,
-              underline: { type: UnderlineType.SINGLE }
           })],
           alignment: AlignmentType.CENTER,
           spacing: { before: 0, after: 240 }
@@ -1305,6 +1327,46 @@ async function buildDocxParts(
       ? fixedLadderEngine.computeSpecs(paragraphsWithContent, 'courier')
       : undefined;
 
+  // --- Decision block (position and decision papers) ---
+  // Label at the left margin, each option right-aligned against its own
+  // 100pt signature line. Gaps go after a line, never before, so none add up.
+  const decisionGroups = decisionBlock(formData);
+  const decisionIndex = decisionGroups.length > 0 ? decisionBlockIndex(paragraphsWithContent) : -1;
+  const decisionParagraphs = (): Paragraph[] => {
+      const textWidth = PAGE_SIZE.width - (formData.isShortLetter ? 2 * 2880 : MARGIN_LEFT + MARGIN_RIGHT);
+      const lines: { runs: TextRun[]; signed?: boolean; after: number }[] = [];
+      const widen = (gap: number) => { if (lines.length > 0) lines[lines.length - 1].after += gap; };
+      decisionGroups.forEach((group, groupIndex) => {
+          if (groupIndex > 0) widen(240);
+          if (group.item) lines.push({ runs: [new TextRun({ text: group.item, font, size: FONT_SIZE_BODY })], after: 240 });
+          group.rows.forEach((row, rowIndex) => {
+              if (row.gapBefore) widen(240);
+              (row.options.length > 0 ? row.options : ['']).forEach((option, optionIndex) => lines.push({
+                  runs: [
+                      ...(optionIndex === 0 ? [new TextRun({ text: row.label, font, size: FONT_SIZE_BODY, bold: row.bold })] : []),
+                      ...(option ? [new TextRun({ text: `\t${option}\t\t`, font, size: FONT_SIZE_BODY })] : []),
+                  ],
+                  signed: Boolean(option),
+                  after: 160,
+              }));
+              if (rowIndex < group.rows.length - 1) widen(240);
+          });
+      });
+      return lines.map(({ runs, signed, after }, index) => new Paragraph({
+          children: runs,
+          ...(signed ? {
+              tabStops: [
+                  { type: TabStopType.RIGHT, position: textWidth - 2160 },
+                  { type: TabStopType.LEFT, position: textWidth - 2000 },
+                  { type: TabStopType.RIGHT, position: textWidth, leader: LeaderType.UNDERSCORE },
+              ],
+          } : {}),
+          // One block on one page, as in the PDF.
+          ...(index < lines.length - 1 ? { keepNext: true } : {}),
+          spacing: { ...(index === 0 ? { before: 240 } : {}), after: index < lines.length - 1 ? after : after + BLANK_LINE },
+      }));
+  };
+
   paragraphsWithContent.forEach((p, index) => {
     const sectionHeading = sectionHeadingAt(paragraphsWithContent, index);
     if (sectionHeading) {
@@ -1314,111 +1376,6 @@ async function buildDocxParts(
             keepNext: true,
             spacing: { after: BLANK_LINE },
         }));
-    }
-
-    // Custom handling for Position/Decision Paper Multiple Recs - Paragraph 4
-    // Gate matches the preview exactly: the TITLE decides, never the
-    // position. The old "index === 3" clause hijacked whatever the 4th
-    // paragraph happened to be, replacing its title with the literal
-    // "Recommendation" and dropping its body text.
-    if ((isPositionPaper || isDecisionPaper) &&
-        formData.decisionMode === 'MULTIPLE_RECS' &&
-        Boolean(p.title && p.title.toLowerCase().includes('recommendation'))) {
-
-        // 1. Header: 4. Recommendation.
-        const { citation } = generateCitation(p, index, paragraphsWithContent);
-        bodyParagraphs.push(new Paragraph({
-             children: [
-                 new TextRun({ text: citation + "\t", font, size: FONT_SIZE_BODY }),
-                 // No fallback: the gate above guarantees a title.
-                 new TextRun({ text: p.title + ".", font, size: FONT_SIZE_BODY })
-             ],
-             tabStops: [{ type: TabStopType.LEFT, position: 720 }],
-             keepNext: true,
-             spacing: { after: 120 }
-        }));
-
-        // 2. Iterate Recommendation Items
-        formData.decisionGrid?.recommendationItems?.forEach((item: { id: string; text: string }, itemIdx: number) => {
-             // a. Text
-             const itemLetter = String.fromCharCode(97 + itemIdx);
-             bodyParagraphs.push(new Paragraph({
-                 children: [
-                     new TextRun({ text: itemLetter + ".\t", font, size: FONT_SIZE_BODY }),
-                     new TextRun({ text: item.text, font, size: FONT_SIZE_BODY })
-                 ],
-                 indent: { left: 1080, hanging: 360 }, 
-                 tabStops: [{ type: TabStopType.LEFT, position: 1440 }],
-                 keepNext: true,
-                 spacing: { after: 120 }
-             }));
-
-             // 3. Grid Table (Embedded)
-             const tableRows: TableRow[] = [];
-             
-             // Recommenders - signature line format per MCO 5216.20B
-             // Optional chain on BOTH links: a decisionGrid carrying
-             // recommendationItems but no recommenders threw here and
-             // failed the whole export.
-             formData.decisionGrid?.recommenders?.forEach((rec: { id: string; role: string; options: string[] }) => {
-                 const optsText = rec.options.map((opt: string) => {
-                     let display = opt;
-                     if (opt === 'Approve') display = 'Approval';
-                     if (opt === 'Disapprove') display = 'Disapproval';
-                     return `${display} _______`;
-                 }).join("    ");
-                 tableRows.push(new TableRow({
-                     children: [
-                         new TableCell({
-                             children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
-                             width: { size: 35, type: WidthType.PERCENTAGE },
-                             borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                         }),
-                         new TableCell({
-                             children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: optsText, font, size: FONT_SIZE_BODY })] })],
-                             width: { size: 65, type: WidthType.PERCENTAGE },
-                             borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                         })
-                     ]
-                 }));
-             });
-
-             // Final Decision - signature line format
-             if (formData.decisionGrid?.finalDecision) {
-                const finalOptsText = formData.decisionGrid.finalDecision.options.map((opt: string) => {
-                    return `${opt} _______`;
-                }).join("    ");
-                tableRows.push(new TableRow({
-                    children: [
-                        new TableCell({
-                            children: [new Paragraph({ children: [new TextRun({ text: formData.decisionGrid.finalDecision.role + " decision:", font, size: FONT_SIZE_BODY, bold: true })] })],
-                            width: { size: 35, type: WidthType.PERCENTAGE },
-                            borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                        }),
-                        new TableCell({
-                            children: [new Paragraph({ children: [new TextRun({ text: finalOptsText, font, size: FONT_SIZE_BODY })] })],
-                            width: { size: 65, type: WidthType.PERCENTAGE },
-                            borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                        })
-                    ]
-                }));
-             }
-
-             // A zero-row Table throws "Invalid array length" inside docx
-             // and fails the whole export, so a grid with no recommenders
-             // and no final decision emits no table at all.
-             if (tableRows.length > 0) {
-                 bodyParagraphs.push(new Table({
-                     rows: tableRows,
-                     width: { size: 80, type: WidthType.PERCENTAGE },
-                     indent: { size: 1440, type: WidthType.DXA },
-                     borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                 }));
-             }
-             bodyParagraphs.push(createEmptyLine(font));
-        });
-
-        return; // Skip standard processing for this paragraph
     }
 
     // DLA paragraph rendering per DLA Corr Manual Ch.3:
@@ -1479,8 +1436,7 @@ async function buildDocxParts(
     // the signature page carries text (DLA out of scope per ruling).
     const hasCivilianClosing = isCivilianStyle && !isDLAMemo && !isDLABusinessLetter;
     // A recommendation stays with the decision block under it.
-    const keepWithDecision = (isPositionPaper || isDecisionPaper) && !!formData.decisionGrid &&
-        Boolean(p.title?.toLowerCase().includes('recommendation')) && index === paragraphsWithContent.length - 1;
+    const keepWithDecision = index === decisionIndex;
     const keepWithSignature = keepWithDecision || ((hasNavalSignature || hasCivilianClosing) && !!relativeSpecs &&
         index === paragraphsWithContent.length - 1);
     bodyParagraphs.push(createFormattedParagraph(p, index, paragraphsWithContent, font, "000000", isDirective, heading.bold, heading.uppercase, isCivilianStyle, formData.isShortLetter, relativeSpecs?.[index], keepWithSignature,
@@ -1493,141 +1449,13 @@ async function buildDocxParts(
     // text instead of the 4th (M-5216.5 7-2.16). Directives keep it
     // (5th-line signature, MCO 5215.1K para 37) until Phase 3.
     const isLastParagraph = index === paragraphsWithContent.length - 1;
-    if (!(relativeSpecs && isLastParagraph)) {
-        bodyParagraphs.push(createEmptyLine(font, undefined, keepWithDecision));
+    if (keepWithDecision) {
+        bodyParagraphs.push(...decisionParagraphs());
+    } else if (!(relativeSpecs && isLastParagraph)) {
+        bodyParagraphs.push(createEmptyLine(font));
     }
     }
   });
-
-  // Position/Decision Paper Decision Grid (Single & Multiple Choice) - Bottom
-  if ((isPositionPaper || isDecisionPaper) && formData.decisionGrid && formData.decisionMode !== 'MULTIPLE_RECS') {
-      bodyParagraphs.push(createEmptyLine(font, undefined, true));
-      
-      if (formData.decisionMode === 'MULTIPLE_CHOICE') {
-          // Mode B: Stacked COAs (Vertical)
-          formData.decisionGrid.recommenders?.forEach((rec: { id: string; role: string; options: string[] }) => {
-              const coaRows = rec.options.map((opt: string) =>
-                  new Paragraph({
-                      children: [
-                          new TextRun({ text: opt, font, size: FONT_SIZE_BODY }),
-                          new TextRun({ text: "\t", font, size: FONT_SIZE_BODY }),
-                          new TextRun({ text: "_______", font, size: FONT_SIZE_BODY }) // Underscore for signature
-                      ],
-                      tabStops: [{ type: TabStopType.LEFT, position: 1440 }],
-                      keepNext: true,
-                      spacing: { after: 120 }
-                  })
-              );
-
-              const row = new TableRow({
-                  cantSplit: true,
-                  children: [
-                      new TableCell({
-                          children: [new Paragraph({ keepNext: true, children: [new TextRun({ text: rec.role + " recommends:", font, size: FONT_SIZE_BODY })] })],
-                          width: { size: 40, type: WidthType.PERCENTAGE },
-                          verticalAlign: VerticalAlign.TOP,
-                          borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                      }),
-                      new TableCell({
-                          children: coaRows,
-                          width: { size: 60, type: WidthType.PERCENTAGE },
-                          borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                      })
-                  ]
-              });
-              
-              bodyParagraphs.push(new Table({
-                  rows: [row],
-                  width: { size: 90, type: WidthType.PERCENTAGE },
-                  indent: { size: 720, type: WidthType.DXA },
-                  borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-              }));
-              bodyParagraphs.push(createEmptyLine(font, undefined, true));
-          });
-
-          // Final Decision - use finalDecision.options directly (includes COAs + Disapprove per policy)
-          if (formData.decisionGrid.finalDecision) {
-              const final = formData.decisionGrid.finalDecision;
-
-              const coaRows = final.options.map((opt: string) =>
-                  new Paragraph({
-                      children: [
-                          new TextRun({ text: opt, font, size: FONT_SIZE_BODY }),
-                          new TextRun({ text: "\t", font, size: FONT_SIZE_BODY }),
-                          new TextRun({ text: "_______", font, size: FONT_SIZE_BODY })
-                      ],
-                      tabStops: [{ type: TabStopType.LEFT, position: 1440 }],
-                      spacing: { after: 120 }
-                  })
-              );
-
-              const row = new TableRow({
-                  cantSplit: true,
-                  children: [
-                      new TableCell({
-                          children: [new Paragraph({ children: [new TextRun({ text: final.role + " decision:", font, size: FONT_SIZE_BODY, bold: true })] })],
-                          width: { size: 40, type: WidthType.PERCENTAGE },
-                          verticalAlign: VerticalAlign.TOP,
-                          borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                      }),
-                      new TableCell({
-                          children: coaRows,
-                          width: { size: 60, type: WidthType.PERCENTAGE },
-                          borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-                      })
-                  ]
-              });
-
-              bodyParagraphs.push(new Table({
-                  rows: [row],
-                  width: { size: 90, type: WidthType.PERCENTAGE },
-                  indent: { size: 720, type: WidthType.DXA },
-                  borders: { top: { style: BorderStyle.NONE, size: 0, color: "auto" }, bottom: { style: BorderStyle.NONE, size: 0, color: "auto" }, left: { style: BorderStyle.NONE, size: 0, color: "auto" }, right: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "auto" }, insideVertical: { style: BorderStyle.NONE, size: 0, color: "auto" } }
-              }));
-          }
-
-      } else {
-          // Mode A: Single Recommendation - signature line format per MCO 5216.20B
-          // Recommenders: "Role recommends:   Approval _______ Disapproval _______"
-          formData.decisionGrid.recommenders?.forEach((rec: { id: string; role: string; options: string[] }) => {
-              const optionsText = rec.options.map((opt: string) => {
-                  let display = opt;
-                  if (opt === 'Approve') display = 'Approval';
-                  if (opt === 'Disapprove') display = 'Disapproval';
-                  return `${display} _______`;
-              }).join("    ");
-
-              bodyParagraphs.push(new Paragraph({
-                  children: [
-                      new TextRun({ text: rec.role + " recommends:\t", font, size: FONT_SIZE_BODY }),
-                      new TextRun({ text: optionsText, font, size: FONT_SIZE_BODY })
-                  ],
-                  tabStops: [{ type: TabStopType.LEFT, position: 2880 }],
-                  keepNext: true,
-                  spacing: { after: 120 },
-                  indent: { left: 720 }
-              }));
-          });
-
-          // Final Decision: "Role decision:   Approved _______ Disapproved _______"
-          if (formData.decisionGrid.finalDecision) {
-              const finalOptsText = formData.decisionGrid.finalDecision.options.map((opt: string) => {
-                  return `${opt} _______`;
-              }).join("    ");
-              bodyParagraphs.push(new Paragraph({
-                  children: [
-                      new TextRun({ text: formData.decisionGrid.finalDecision.role + " decision:\t", font, size: FONT_SIZE_BODY }),
-                      new TextRun({ text: finalOptsText, font, size: FONT_SIZE_BODY })
-                  ],
-                  tabStops: [{ type: TabStopType.LEFT, position: 2880 }],
-                  spacing: { before: 240, after: 120 },
-                  indent: { left: 720 }
-              }));
-          }
-      }
-      
-      bodyParagraphs.push(createEmptyLine(font));
-  }
 
   // --- Reports Required (Directives) ---
   // P3.7 — Reports Required (MCO 5216.20B par. 29b/29c; audit line
@@ -2136,11 +1964,10 @@ async function buildDocxParts(
   if (isStaffingPaper) {
       const isInformationPaper = formData.documentType === 'information-paper';
       const blockLine = (label: string, text: string, after: number) => preparedByParagraphs.push(new Paragraph({
-          children: [
-              ...(label ? [new TextRun({ text: label, font, size: FONT_SIZE_BODY, bold: true })] : []),
-              new TextRun({ text, font, size: FONT_SIZE_BODY }),
-          ],
+          children: [new TextRun({ text: label + text, font, size: FONT_SIZE_BODY })],
           alignment: AlignmentType.LEFT,
+          // Under the name, past "Prepared by: ".
+          tabStops: [{ type: TabStopType.LEFT, position: formData.bodyFont === 'courier' ? 1872 : 1280 }],
           spacing: { after },
           frame: {
               type: 'alignment',
@@ -2158,7 +1985,7 @@ async function buildDocxParts(
       const gap = hasApprover ? 240 : 0;
       if (isInformationPaper) {
           blockLine('Prepared by: ', `${formData.drafterName || ''}, ${formData.drafterRank || ''}, ${formData.drafterService || 'USMC'}`, 0);
-          blockLine('', `             ${formData.drafterAgency ? formData.drafterAgency + ', ' : ''}${contact}`, gap);
+          blockLine('\t', `${formData.drafterAgency ? formData.drafterAgency + ', ' : ''}${contact}`, gap);
       } else {
           blockLine('Prepared by: ', `${formData.drafterRank || ''} ${formData.drafterName || ''}, ${contact}`, gap);
       }
@@ -2569,7 +2396,7 @@ async function buildDocxParts(
   // the base footer content, then the banner when the base lacks one.
   const baseFirstFooter: Paragraph[] = showPageNumberOnFirstPage
     ? footerChildren
-    : (isStaffingPaper ? [paperMarkingParagraph()] : []);
+    : (isStaffingPaper ? [cuiBesideMarking ? tabCenteredMarking() : paperMarkingParagraph()] : []);
   const baseHasBanner = bannersOn && showPageNumberOnFirstPage;
   const firstFooterChildren: Paragraph[] = [...cuiBlockParagraphs, ...baseFirstFooter];
   // Directive FOUO on page 1: the default footer covers pages 2+, and
