@@ -34,7 +34,7 @@ export const DecisionPaperTemplate: DocumentTemplate = {
         id: 1,
         level: 1,
         content: 'Request the Commanding General approve COA 2, which realigns BLT composition to include an organic unmanned systems platoon, increasing ISR capacity by 40% with minimal impact to current end strength.',
-        title: 'BLUF'
+        title: 'Purpose'
       },
       {
         id: 2,

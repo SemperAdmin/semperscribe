@@ -492,7 +492,7 @@ export function getExportFilename(formData: FormData, extension: 'pdf' | 'docx' 
   }
 
   // Staffing Papers
-  if (['position-paper', 'information-paper'].includes(formData.documentType)) {
+  if (['position-paper', 'information-paper', 'decision-paper'].includes(formData.documentType)) {
     const type = formData.documentType.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
     return `${type} - ${subject}.${extension}`;
   }
@@ -772,7 +772,7 @@ export function validateSpacing(paragraphs: ParagraphData[]): Map<number, string
 export function getStaffingPaperParagraphs(): ParagraphData[] {
   return [
     { id: 1, level: 1, content: '', title: 'Purpose', isMandatory: true },
-    { id: 2, level: 1, content: '', title: 'Main Points', isMandatory: true },
+    { id: 2, level: 1, content: '', title: 'Major Points', isMandatory: true },
     { id: 3, level: 1, content: '', title: 'Discussion', isMandatory: true },
     { id: 4, level: 1, content: '', title: 'Recommendation', isMandatory: true },
   ];

@@ -34,7 +34,7 @@ export const PositionPaperTemplate: DocumentTemplate = {
         id: 1,
         level: 1,
         content: 'Recommend consolidating administrative support functions across I MEF major subordinate commands to reduce redundancy and improve efficiency. This consolidation will save an estimated $2.1M annually and free 45 billets for reallocation to operational units.',
-        title: 'BLUF'
+        title: 'Purpose'
       },
       {
         id: 2,

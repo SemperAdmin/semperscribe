@@ -125,6 +125,13 @@
     "url": "/templates/global/information-paper.nldp"
   },
   {
+    "id": "decision-paper",
+    "title": "Decision Paper",
+    "description": "Requests a decision from a senior official on a specific issue.",
+    "documentType": "decision-paper",
+    "url": "/templates/global/decision-paper.nldp"
+  },
+  {
     "id": "from-to-memo",
     "title": "From-To Memorandum",
     "description": "Informal internal correspondence.",

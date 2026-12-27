@@ -120,6 +120,7 @@ export const PUBLISHED_TEMPLATES: Record<string, DocumentTemplate> = {
   'aa-form': AAFormTemplate,
   'position-paper': PositionPaperTemplate,
   'information-paper': InformationPaperTemplate,
+  'decision-paper': DecisionPaperTemplate,
   'from-to-memo': FromToMemoTemplate,
   'letterhead-memo': LetterheadMemoTemplate,
   'memorandum-of-agreement': MOATemplate,

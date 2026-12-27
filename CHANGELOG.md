@@ -23,6 +23,8 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- A decision paper downloads as `Decision Paper - …`, not `Letter Draft - …`, and Browse Templates lists its sample paper.
+- The sample position and decision papers title their first paragraph Purpose, as MCO 5216.20B Figure 13-3 does. They used BLUF, which the figure gives as the way to write that paragraph. A new blank paper titles its second paragraph Major Points, not Main Points.
 - Decision paper headings are underlined in title case, as MCO 5216.20B Figure 13-3 shows and the other staffing papers already did. They were bold capitals.
 - A paper with several recommendations follows Figure 13-6: each item is indented as a subparagraph, and the final decision is plain, with no extra gap above it.
 - The sample information paper no longer lists enclosures, which the order says these papers do not refer to. The sample staffing papers no longer print a rank twice.
