@@ -61,18 +61,11 @@ export function EnclosuresSection({
   /** Row awaiting a file from the (single, shared) picker. */
   const pendingRowKey = useRef<string | null>(null);
 
-  const isPositionPaper = formData.documentType === 'position-paper';
-  const labelText = isPositionPaper ? 'Tabs' : 'Enclosures';
-  const itemLabel = isPositionPaper ? 'Tab' : 'Enclosure';
-  const itemPlaceholder = isPositionPaper
-    ? 'Enter tab details (e.g., Detailed Financial Analysis)'
-    : 'Enter enclosure details (e.g., Training Certificate, Medical Records)';
+  const labelText = 'Enclosures';
+  const itemLabel = 'Enclosure';
+  const itemPlaceholder = 'Enter enclosure details (e.g., Training Certificate, Medical Records)';
 
   const getEnclosureIndicator = (index: number, startingNumber: string): string => {
-    if (isPositionPaper) {
-      // Tabs use Letters (A, B, C...)
-      return String.fromCharCode(65 + index); // 65 is 'A'
-    }
     return `(${parseInt(startingNumber || '1', 10) + index})`;
   };
 
@@ -210,18 +203,16 @@ export function EnclosuresSection({
                         }}
                         aria-label={`${itemLabel} ${getEnclosureIndicator(index, formData.startingEnclosureNumber)}`}
                       />
-                      {!isPositionPaper && (
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="flex-shrink-0"
-                          onClick={() => openPickerFor(row.key)}
-                          title={boundFile ? 'Replace attached file' : 'Attach file (PDF, JPG, PNG)'}
-                          aria-label={boundFile ? `Replace file for ${itemLabel} ${index + 1}` : `Attach file to ${itemLabel} ${index + 1}`}
-                        >
-                          <FileUp className="h-4 w-4" />
-                        </Button>
-                      )}
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="flex-shrink-0"
+                        onClick={() => openPickerFor(row.key)}
+                        title={boundFile ? 'Replace attached file' : 'Attach file (PDF, JPG, PNG)'}
+                        aria-label={boundFile ? `Replace file for ${itemLabel} ${index + 1}` : `Attach file to ${itemLabel} ${index + 1}`}
+                      >
+                        <FileUp className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -302,7 +293,7 @@ export function EnclosuresSection({
               />
             </div>
 
-            {!isPositionPaper && anyFiles && (
+            {anyFiles && (
               <div className="space-y-2 rounded-md border border-border p-3">
                 <p className="text-xs text-muted-foreground">
                   Attached files merge behind the letter in the preview and PDF export, in row order.

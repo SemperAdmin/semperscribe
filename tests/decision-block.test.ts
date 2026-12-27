@@ -10,6 +10,9 @@ import { extractPdfTextLayout } from './golden/helpers';
 import { FIXTURE_FORM_DATA } from './golden/fixture';
 import { generateBasePDFBlob } from '@/lib/pdf-generator';
 import { generateDocxBlob } from '@/lib/docx-generator';
+import { decisionBlock } from '@/lib/decision-block';
+import { DOCUMENT_TYPES } from '@/lib/schemas';
+import { PositionPaperTemplate } from '@/lib/templates/staffing-paper';
 import type { FormData, ParagraphData } from '@/types';
 
 beforeAll(() => { registerNodeAssets(); });
@@ -42,7 +45,12 @@ const pdf = async (form: FormData, body = BODY) => {
   const items = (await extractPdfTextLayout(await generateBasePDFBlob(form, [], [], [], [], body, []))).filter((i) => i.text.trim());
   return items.sort((a, b) => a.page - b.page || Math.round(b.y - a.y) || a.x - b.x).map((i) => i.text).join('');
 };
-const between = (s: string) => s.slice(s.indexOf('1.Background'), s.indexOf('Noneneeded.') + 11);
+const between = (s: string) => {
+  const start = s.indexOf('1.Background');
+  const end = s.indexOf('Noneneeded.');
+  if (start === -1 || end === -1) throw new Error(`Body text not found in: ${s.slice(0, 200)}`);
+  return s.slice(start, end + 11);
+};
 
 describe.each(MODES)('decision block, %s', (decisionMode) => {
   it('reads the same in the PDF and in Word', async () => {
@@ -92,4 +100,36 @@ it('the CUI block sits beside the bottom marking in Word, and falls back above i
   // Held to the page center, since Word would center it left of the block.
   expect(beside).toMatch(/<w:tab w:val="center" w:pos="4680"\/>/);
   expect(await footer('A\nB\nC\nD')).not.toContain('<w:framePr');
+});
+
+it('letters recommendations past z', () => {
+  const recommendationItems = Array.from({ length: 28 }, (_, i) => ({ id: String(i), text: 'Item.' }));
+  const groups = decisionBlock(paper({ decisionMode: 'MULTIPLE_RECS', decisionGrid: { ...GRID, recommendationItems } }));
+  expect([0, 25, 26, 27].map((i) => groups[i].item?.split('.')[0])).toEqual(['a', 'z', 'aa', 'ab']);
+});
+
+it.each(['information-paper', 'position-paper', 'decision-paper'])('%s: the form shows the enclosures the paper prints', (documentType) => {
+  expect(DOCUMENT_TYPES[documentType].features.showEnclosures).toBe(true);
+});
+
+describe('a decision block that nearly fills its page', () => {
+  // The sample position paper with two recommendations: page 2 is almost full.
+  const sample = PositionPaperTemplate.defaultData as unknown as FormData & { paragraphs: ParagraphData[] };
+  const recommenders = ['G-1', 'G-4', 'G-8'].map((role) => ({ id: role, role, options: ['Approve', 'Disapprove'] }));
+  const form = { ...sample, decisionMode: 'MULTIPLE_RECS', decisionGrid: { ...GRID, recommenders } } as unknown as FormData;
+  const body = sample.paragraphs;
+
+  it('keeps its spacing in the PDF', async () => {
+    const items = await extractPdfTextLayout(await generateBasePDFBlob(form, [], sample.references, sample.enclosures, [], body, []));
+    const rows = items.filter((i) => /recommends:/.test(i.text));
+    expect(rows.map((r) => r.page)).toEqual(Array(6).fill(rows[0].page));
+    const gaps = [1, 2, 4, 5].map((n) => Math.round(rows[n - 1].y - rows[n].y));
+    expect(gaps).toEqual([56, 56, 56, 56]);
+  });
+
+  it('ends with no trailing gap in Word, which could start a blank page', async () => {
+    const { paras } = await word(form, body);
+    const last = paras.filter((p) => p.includes('w:leader="underscore"')).at(-1)!;
+    expect(last).toMatch(/<w:spacing w:after="0"/);
+  });
 });

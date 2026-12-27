@@ -87,7 +87,7 @@ describe('staffing papers print what the PDF prints', () => {
     expect(order.at(-1)).toBeLessThan(text.findIndex((t) => t.includes('Body paragraph.')));
   });
 
-  it.each(['information-paper', 'decision-paper'])('a %s numbers its enclosures, in Word and in the PDF', async (documentType) => {
+  it.each(['information-paper', 'decision-paper', 'position-paper'])('a %s numbers its enclosures, in Word and in the PDF', async (documentType) => {
     const squash = (s: string) => s.replace(/\s+/g, '');
     const word = squash(lines((await render({ ...PAPER, documentType }, BODY, ['A ref'], ['First encl', 'Second encl'])).xml).join(''));
     const layout = await extractPdfTextLayout(await generateBasePDFBlob(form({ ...PAPER, documentType }), [], ['A ref'], ['First encl', 'Second encl'], [], BODY, []));
@@ -97,13 +97,6 @@ describe('staffing papers print what the PDF prints', () => {
       expect(text).toContain('Encl:(1)Firstencl(2)Secondencl');
       expect(text).not.toContain('Tab:');
     }
-  });
-
-  it('a position paper lists tabs by letter', async () => {
-    const text = lines((await render({ ...PAPER, documentType: 'position-paper' }, BODY, [], ['Cost analysis', 'Timeline'])).xml).map((t) => t.replace(/\s+/g, ' ').trim());
-    expect(text).toContain('Tab: A Cost analysis');
-    expect(text).toContain('B Timeline');
-    expect(text.join()).not.toContain('Encl:');
   });
 
   it('a wrapped subject aligns under its first word', async () => {

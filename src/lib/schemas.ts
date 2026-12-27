@@ -2604,7 +2604,7 @@ const STAFFING_PAPER_FEATURES: DocumentFeatures = {
   showFontSelector: true,
   showUnitInfo: false,
   showVia: false,
-  showEnclosures: false,
+  showEnclosures: true,
   showClosingBlock: false,
   showSignature: false,
   category: 'staffing-papers',

@@ -672,25 +672,28 @@ function ParagraphItem({
   );
 }
 
-/** Routing rows: the label at the left, each option against its signature line. */
+/**
+ * Routing rows: the label at the left, each option against its signature line.
+ * Nothing here may shrink, or the gaps close up when the page is nearly full.
+ */
 function DecisionBlockView({ groups }: { groups: DecisionGroup[] }) {
   return (
     <>
       {groups.map((group, g) => (
-        <View key={g} style={{ marginTop: 12 }}>
+        <View key={g} style={{ marginTop: 12, flexShrink: 0 }}>
           {group.item && <Text style={{ marginBottom: 12 }}>{group.item}</Text>}
           {group.rows.map((row, r) => (
             <View
               key={r}
               style={{
-                flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
+                flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0,
                 marginTop: row.gapBefore ? 12 : 0, marginBottom: r < group.rows.length - 1 ? 12 : 0,
               }}
             >
               <Text style={{ maxWidth: '50%', fontWeight: row.bold ? 'bold' : 'normal' }}>{row.label}</Text>
               <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
                 {row.options.map((option, o) => (
-                  <View key={o} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
+                  <View key={o} style={{ flexDirection: 'row', flexShrink: 0, marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
                     <Text style={{ marginRight: 8 }}>{option}</Text>
                     <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
                   </View>
@@ -1588,7 +1591,7 @@ export function NavalLetterPDF({
           </View>
         )}
 
-        {/* Enclosures / Tabs / Attachments - Hide for Business/Exec Letter (rendered at bottom), show for DLA */}
+        {/* Enclosures / Attachments - Hide for Business/Exec Letter (rendered at bottom), show for DLA */}
         {(!isCivilianStyle || isDLAType) && enclsWithContent.length > 0 && (
           isDLAType ? (
             // DLA uses "Attachments" (not "Enclosures") per DLA Corr Manual Ch.3 Para 19
@@ -1605,26 +1608,20 @@ export function NavalLetterPDF({
           ) : (
           <View style={styles.refEnclSection}>
             {enclsWithContent.map((encl, i) => {
-              const isPositionPaper = formData.documentType === 'position-paper';
-              const enclNum = startEnclNum + i;
-              const enclLabel = isPositionPaper ? 'Tab:' : 'Encl:';
-              // Tabs use A, B, C... Enclosures use (1), (2), (3)...
-              const enclIndicator = isPositionPaper ? String.fromCharCode(65 + i) : `(${enclNum})`;
+              const enclLabel = 'Encl:';
+              const enclIndicator = `(${startEnclNum + i})`;
 
               if (formData.bodyFont === 'courier') {
 
                 // For Courier, we need precise alignment.
-                // Tab:  (A)  Item
-                //       (B)  Item
                 // Encl: (1)  Item
                 //       (2)  Item
 
                 // Let's use a simplified approach for now consistent with previous code
                  const prefix = i === 0
-                  ? `${enclLabel}\u00A0\u00A0${isPositionPaper ? '' : ''}${enclIndicator}\u00A0`
+                  ? `${enclLabel}\u00A0\u00A0${enclIndicator}\u00A0`
                   : `\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0${enclIndicator}\u00A0`;
 
-                // If it's Tab (shorter label), we might need an extra space to align if mixed (but they aren't mixed)
                 return <Text key={i}>{prefix}{encl}</Text>;
               }
               return (
@@ -1710,7 +1707,7 @@ export function NavalLetterPDF({
             // The block stays on one page with its recommendation.
             if (i === decisionIndex) {
               return (
-                <View key={p.id} wrap={false} style={{ marginBottom: PDF_SPACING.paragraph }}>
+                <View key={p.id} wrap={false} style={{ marginBottom: PDF_SPACING.paragraph, flexShrink: 0 }}>
                   {item}
                   <DecisionBlockView groups={decisionGroups} />
                 </View>

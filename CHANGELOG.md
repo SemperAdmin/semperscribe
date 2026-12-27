@@ -23,6 +23,10 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- A position paper lists its enclosures as `Encl: (1)`, like the other staffing papers. It listed them as lettered tabs, a heading MCO 5216.20B does not have.
+- The form for all three staffing papers shows the Enclosures section. The papers printed enclosures that nobody could edit or remove.
+- A paper whose decision block nearly fills the page no longer gets a blank last page in Word, and the PDF no longer closes up the gaps in that block.
+- Recommendations past the 26th are lettered aa, ab and so on.
 - The decision block of a position or decision paper has the same layout in the PDF and in Word: labels at the left margin, each option against its own signature line at the right.
 - Word keeps the text of the Recommendation paragraph when a paper puts several recommendations. It was dropped.
 - The PDF prints the decision block at the end when no paragraph is titled Recommendation, as Word does. It was left out.
