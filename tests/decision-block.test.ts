@@ -12,7 +12,8 @@ import { generateBasePDFBlob } from '@/lib/pdf-generator';
 import { generateDocxBlob } from '@/lib/docx-generator';
 import { decisionBlock } from '@/lib/decision-block';
 import { DOCUMENT_TYPES } from '@/lib/schemas';
-import { PositionPaperTemplate } from '@/lib/templates/staffing-paper';
+import { InformationPaperTemplate, PositionPaperTemplate } from '@/lib/templates/staffing-paper';
+import { DecisionPaperTemplate } from '@/lib/templates/decision-paper';
 import type { FormData, ParagraphData } from '@/types';
 
 beforeAll(() => { registerNodeAssets(); });
@@ -76,8 +77,8 @@ it('with no recommendation paragraph the block prints at the end of both', async
 });
 
 it('the recommendation heading follows the heading policy of its type', async () => {
-  // A decision paper sets headings in capitals. The PDF left this one out.
-  expect(squash(await pdf(paper({ documentType: 'decision-paper', decisionMode: 'SINGLE' })))).toContain('2.RECOMMENDATION.');
+  // MCO 5216.20B Figure 13-3: underlined, in title case.
+  expect(squash(await pdf(paper({ documentType: 'decision-paper', decisionMode: 'SINGLE' })))).toContain('2.Recommendation.');
 });
 
 it.each(['information-paper', 'position-paper', 'decision-paper'])('%s: Word styles the title and Prepared by lines as the PDF does', async (documentType) => {
@@ -116,7 +117,8 @@ describe('a decision block that nearly fills its page', () => {
   // The sample position paper with two recommendations: page 2 is almost full.
   const sample = PositionPaperTemplate.defaultData as unknown as FormData & { paragraphs: ParagraphData[] };
   const recommenders = ['G-1', 'G-4', 'G-8'].map((role) => ({ id: role, role, options: ['Approve', 'Disapprove'] }));
-  const form = { ...sample, decisionMode: 'MULTIPLE_RECS', decisionGrid: { ...GRID, recommenders } } as unknown as FormData;
+  const recommendationItems = GRID.recommendationItems.map((item) => ({ ...item, text: 'Buy the equipment this year. '.repeat(4) }));
+  const form = { ...sample, decisionMode: 'MULTIPLE_RECS', decisionGrid: { ...GRID, recommenders, recommendationItems } } as unknown as FormData;
   const body = sample.paragraphs;
 
   it('keeps its spacing in the PDF', async () => {
@@ -132,4 +134,30 @@ describe('a decision block that nearly fills its page', () => {
     const last = paras.filter((p) => p.includes('w:leader="underscore"')).at(-1)!;
     expect(last).toMatch(/<w:spacing w:after="0"/);
   });
+});
+
+describe('several recommendations, as in MCO 5216.20B Figure 13-6', () => {
+  const form = paper({ decisionMode: 'MULTIPLE_RECS' });
+
+  it('indents each item to where its paragraph text starts', async () => {
+    const { paras } = await word(form);
+    for (const item of ['Buy it.', 'Fund it.']) expect(paras.find((p) => p.includes(item))).toMatch(/<w:ind w:firstLine="300"\/>/);
+    const items = await extractPdfTextLayout(await generateBasePDFBlob(form, [], [], [], [], BODY, []));
+    expect(items.find((i) => i.text.includes('Buy it.'))!.x).toBeCloseTo(72 + 15, 0);
+  });
+
+  it('prints the final decision in plain type', async () => {
+    const { paras } = await word(form);
+    for (const p of paras.filter((x) => x.includes('CG decision:'))) expect(p).not.toContain('<w:b/>');
+  });
+});
+
+it.each([PositionPaperTemplate, InformationPaperTemplate, DecisionPaperTemplate])('the sample $name does not repeat a rank in a name', ({ defaultData }) => {
+  const d = defaultData as Record<string, string | undefined>;
+  for (const who of ['drafter', 'approver']) if (d[`${who}Name`]) expect(d[`${who}Name`]).not.toContain(d[`${who}Rank`]);
+});
+
+it('the sample information paper refers to no enclosures', () => {
+  // MCO 5216.20B, Section 10, par. 1b(2): it is self-explanatory.
+  expect((InformationPaperTemplate.defaultData as { enclosures?: string[] }).enclosures).toEqual([]);
 });

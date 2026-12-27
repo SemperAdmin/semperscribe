@@ -676,21 +676,21 @@ function ParagraphItem({
  * Routing rows: the label at the left, each option against its signature line.
  * Nothing here may shrink, or the gaps close up when the page is nearly full.
  */
-function DecisionBlockView({ groups }: { groups: DecisionGroup[] }) {
+function DecisionBlockView({ groups, itemIndent }: { groups: DecisionGroup[]; itemIndent: number }) {
   return (
     <>
       {groups.map((group, g) => (
         <View key={g} style={{ marginTop: 12, flexShrink: 0 }}>
-          {group.item && <Text style={{ marginBottom: 12 }}>{group.item}</Text>}
+          {group.item && <Text style={{ marginBottom: 12, textIndent: itemIndent }}>{group.item}</Text>}
           {group.rows.map((row, r) => (
             <View
               key={r}
               style={{
                 flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0,
-                marginTop: row.gapBefore ? 12 : 0, marginBottom: r < group.rows.length - 1 ? 12 : 0,
+                marginBottom: r < group.rows.length - 1 ? 12 : 0,
               }}
             >
-              <Text style={{ maxWidth: '50%', fontWeight: row.bold ? 'bold' : 'normal' }}>{row.label}</Text>
+              <Text style={{ maxWidth: '50%' }}>{row.label}</Text>
               <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
                 {row.options.map((option, o) => (
                   <View key={o} style={{ flexDirection: 'row', flexShrink: 0, marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
@@ -1709,7 +1709,7 @@ export function NavalLetterPDF({
               return (
                 <View key={p.id} wrap={false} style={{ marginBottom: PDF_SPACING.paragraph, flexShrink: 0 }}>
                   {item}
-                  <DecisionBlockView groups={decisionGroups} />
+                  <DecisionBlockView groups={decisionGroups} itemIndent={relativeSpecs?.[i]?.textStartPoints ?? 0} />
                 </View>
               );
             }

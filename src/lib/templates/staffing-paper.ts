@@ -15,7 +15,7 @@ export const PositionPaperTemplate: DocumentTemplate = {
     classification: 'UNCLASSIFIED',
 
     // Drafter Info
-    drafterName: 'Capt J. M. Doe',
+    drafterName: 'J. M. Doe',
     drafterRank: 'Capt',
     drafterOfficeCode: 'G-3',
     drafterPhone: '555-1234',
@@ -23,7 +23,7 @@ export const PositionPaperTemplate: DocumentTemplate = {
     drafterAgency: 'I MEF',
 
     // Approver Info (Required for Position Paper)
-    approverName: 'Col I. M. Boss',
+    approverName: 'I. M. Boss',
     approverRank: 'Col',
     approverOfficeCode: 'G-3',
     approverPhone: '555-5678',
@@ -164,7 +164,7 @@ export const InformationPaperTemplate: DocumentTemplate = {
       classification: 'UNCLASSIFIED',
 
       // Drafter Info
-      drafterName: 'Maj R. L. Thompson',
+      drafterName: 'R. L. Thompson',
       drafterRank: 'Maj',
       drafterOfficeCode: 'G-3/5',
       drafterPhone: '555-9876',
@@ -230,10 +230,7 @@ export const InformationPaperTemplate: DocumentTemplate = {
         'I MEF FY26 Training Plan',
         'MCTIMS Training Readiness Report dtd 31 Jan 26'
       ],
-      enclosures: [
-        'Q2 Training Readiness Dashboard',
-        'MSC Training Completion Summary'
-      ],
+      enclosures: [],
       copyTos: [],
       line1: '',
       line2: '',
