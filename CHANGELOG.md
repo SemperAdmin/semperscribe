@@ -23,6 +23,10 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- The decision block of a position or decision paper has the same layout in the PDF and in Word: labels at the left margin, each option against its own signature line at the right.
+- Word keeps the text of the Recommendation paragraph when a paper puts several recommendations. It was dropped.
+- The PDF prints the decision block at the end when no paragraph is titled Recommendation, as Word does. It was left out.
+- The PDF styles the Recommendation heading like every other heading. In Word, staffing paper titles and the Prepared by and Approved by labels are plain, as in the PDF, and the CUI block sits beside the bottom marking.
 - Turning on Classification Markings for an information, position or decision paper no longer makes the PDF export fail or drops the marking in Word.
 - Staffing papers have one classification control, the Classification Markings panel. The separate dropdown could reset a CUI marking to UNCLASSIFIED on the next edit to the form. Papers saved with the dropdown keep their marking, and one saved as CUI now prints the CUI designation block to fill in.
 - Staffing papers carry their marking at the top and bottom of every page, in the PDF and in Word. Later pages had gaps in both.

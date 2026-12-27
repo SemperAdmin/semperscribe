@@ -54,6 +54,7 @@ import { parseAndFormatDate, formatBusinessDate } from '@/lib/date-utils';
 import { splitSubject, formatCancellationDate, getDirectiveDesignation, getDirectiveTitleLine, getViaSpacing as sharedGetViaSpacing, getComplimentaryClose, getSignatureBlankLines, resolveDistributionStatement, supportsUnitSubName } from '@/lib/naval-format-utils';
 import { parseFormattedText } from '@/lib/pdf-text-parser';
 import { relativeIndentEngine, fixedLadderEngine, isCorrespondenceType, isDirectiveType } from '@/lib/indent-engine';
+import { decisionBlock, decisionBlockIndex, type DecisionGroup } from '@/lib/decision-block';
 import { getClassification, bannerText, paperMarking, needsCuiBlock, cuiBlockLines, portionPrefix, paragraphLevel } from '@/lib/classification';
 import { resolveBodyFont, resolveHeaderType, isSecnavDirective } from '@/lib/font-policy';
 import { getHeadingStyle } from '@/lib/heading-policy';
@@ -671,6 +672,38 @@ function ParagraphItem({
   );
 }
 
+/** Routing rows: the label at the left, each option against its signature line. */
+function DecisionBlockView({ groups }: { groups: DecisionGroup[] }) {
+  return (
+    <>
+      {groups.map((group, g) => (
+        <View key={g} style={{ marginTop: 12 }}>
+          {group.item && <Text style={{ marginBottom: 12 }}>{group.item}</Text>}
+          {group.rows.map((row, r) => (
+            <View
+              key={r}
+              style={{
+                flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
+                marginTop: row.gapBefore ? 12 : 0, marginBottom: r < group.rows.length - 1 ? 12 : 0,
+              }}
+            >
+              <Text style={{ maxWidth: '50%', fontWeight: row.bold ? 'bold' : 'normal' }}>{row.label}</Text>
+              <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
+                {row.options.map((option, o) => (
+                  <View key={o} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
+                    <Text style={{ marginRight: 8 }}>{option}</Text>
+                    <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
 export function NavalLetterPDF({
   formData: formDataProp,
   vias,
@@ -758,6 +791,8 @@ export function NavalLetterPDF({
   const isMfr = formData.documentType === 'mfr';
   const isMoaOrMou = formData.documentType === 'moa' || formData.documentType === 'mou';
   const isInformationPaper = formData.documentType === 'information-paper';
+  const decisionGroups = decisionBlock(formData);
+  const decisionIndex = decisionGroups.length > 0 ? decisionBlockIndex(paragraphsWithContent) : -1;
   // const isBusinessLetter defined above
   const isPositionPaper = formData.documentType === 'position-paper';
   const isDecisionPaper = formData.documentType === 'decision-paper';
@@ -1653,160 +1688,6 @@ export function NavalLetterPDF({
           (relativeSpecs && !isMoaOrMou && !isStaffingPaper && !isCivilianStyle && formData.sig)
             ? { marginBottom: 0 } : {}]}>
           {paragraphsWithContent.map((p, i) => {
-             // Custom handling for Position/Decision Paper - Paragraph 4 (Recommendation)
-             // We wrap this paragraph AND the Decision Grid together to prevent orphans
-             // STRICTLY check for 'Recommendation' title to avoid hijacking other paragraphs (like 2b)
-             if ((formData.documentType === 'position-paper' || formData.documentType === 'decision-paper') &&
-                 p.title && p.title.toLowerCase().includes('recommendation')) {
-         
-                 return (
-                     <View key={p.id} wrap={false} style={{ marginLeft: PDF_PARAGRAPH_TABS[1].citation, marginBottom: PDF_SPACING.paragraph }}>
-                         {/* 4. Recommendation. */}
-                        <Text>
-                            {generateDisplayCitation(p, i, paragraphsWithContent, { documentType: formData.documentType, fourDigitNumbering: formData.fourDigitNumbering, chapterNumber: formData.chapterNumber })}
-                            {/* Restore title for the actual Recommendation paragraph */}
-                            {p.title && (
-                                <Text>
-                                    {'\u00A0\u00A0'}{p.title}.
-                                </Text>
-                            )}
-                            {/* Render content inline for ALL modes */}
-                            {p.content && (
-                                <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body }}>
-                                   {'\u00A0\u00A0'}{p.content}
-                                </Text>
-                            )}
-                        </Text>
-                         
-                         {/* Content of Recommendation Paragraph */}
-                         {/* If MULTIPLE_RECS, content is generated from grid items. */}
-                         
-                         {formData.decisionMode === 'MULTIPLE_RECS' ? (
-                            // MULTIPLE_RECS Logic (Embedded Grid)
-                            // We re-use the SINGLE/MULTIPLE_CHOICE layout logic for each recommendation item.
-                            formData.decisionGrid?.recommendationItems?.map((item: { id: string; text: string }, idx: number) => (
-                                 <View key={item.id} style={{ marginTop: 12, marginRight: 0 }}> 
-                                     {/* Item Text: a. Approve adoption... */}
-                                     <Text style={{ marginBottom: 12, fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body }}>
-                                         {String.fromCharCode(97 + idx)}.{'\u00A0\u00A0'}{item.text}
-                                     </Text>
-                                     
-                                     {/* Routing Chain - Same layout as SINGLE mode */}
-                                     {formData.decisionGrid?.recommenders.map((rec: { id: string; role: string; options: string[] }, rIdx: number) => (
-                                        <View key={rIdx} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                                            <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, maxWidth: '50%' }}>
-                                                {rec.role} recommends:
-                                            </Text>
-                                            <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-                                                {rec.options.map((opt: string, j: number) => {
-                                                    // Mapping "Approve" -> "Approval" for display consistency
-                                                    let displayOpt = opt;
-                                                    if (opt === 'Approve') displayOpt = 'Approval';
-                                                    if (opt === 'Disapprove') displayOpt = 'Disapproval';
-
-                                                    return (
-                                                        <View key={j} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                                                            <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, marginRight: 8 }}>
-                                                                {displayOpt}
-                                                            </Text>
-                                                            <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
-                                                        </View>
-                                                    );
-                                                })}
-                                            </View>
-                                        </View>
-                                     ))}
-                                     
-                                     {/* Final Decision - Same layout as SINGLE mode */}
-                                     {formData.decisionGrid?.finalDecision && (
-                                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 12 }}>
-                                           <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, maxWidth: '50%', fontWeight: 'bold' }}>
-                                               {formData.decisionGrid.finalDecision.role} decision:
-                                           </Text>
-                                           <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-                                               {formData.decisionGrid.finalDecision.options.map((opt: string, j: number) => {
-                                                   // Mapping "Approved" -> "Approved" (no change needed usually, but just in case)
-                                                   let displayOpt = opt;
-                                                   // Ensure consistent past tense if needed, but usually it's "Approved" / "Disapproved" in the data
-                                                   
-                                                   return (
-                                                       <View key={j} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                                                           <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, marginRight: 8 }}>
-                                                               {displayOpt}
-                                                           </Text>
-                                                           <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
-                                                       </View>
-                                                   );
-                                               })}
-                                           </View>
-                                       </View>
-                                     )}
-                                 </View>
-                             ))
-                         ) : (
-                            // SINGLE / MULTIPLE_CHOICE Logic
-                            <>
-                                {/* Render the Decision Grid immediately after */}
-                                {formData.decisionGrid && (
-                                    <View style={{ marginTop: 12, marginRight: 0 }}>
-                                       {/* Recommenders */}
-                                       {formData.decisionGrid.recommenders.map((rec: { id: string; role: string; options: string[] }, rIdx: number) => (
-                                          <View key={rIdx} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                                              <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, maxWidth: '50%' }}>
-                                                  {rec.role} recommends:
-                                              </Text>
-                                              <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-                                                  {rec.options.map((opt: string, j: number) => {
-                                                      let displayOpt = opt;
-                                                      if (formData.decisionMode === 'SINGLE') {
-                                                          if (opt === 'Approve') displayOpt = 'Approval';
-                                                          if (opt === 'Disapprove') displayOpt = 'Disapproval';
-                                                      }
-                                                      return (
-                                                          <View key={j} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                                                              <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, marginRight: 8 }}>
-                                                                  {displayOpt}
-                                                              </Text>
-                                                              <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
-                                                          </View>
-                                                      );
-                                                  })}
-                                              </View>
-                                          </View>
-                                        ))}
-                          
-                                        {/* Final Decision */}
-                                        {formData.decisionGrid.finalDecision && (
-                                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 0 }}>
-                                              <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, maxWidth: '50%' }}>
-                                                  {formData.decisionGrid.finalDecision.role} decision:
-                                              </Text>
-                                              <View style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-                                                  {(() => {
-                                                       const finalOptions = formData.decisionGrid.finalDecision.options;
-
-                                                       return finalOptions.map((opt: string, j: number) => {
-                                                           return (
-                                                              <View key={j} style={{ flexDirection: 'row', marginBottom: 8, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                                                                  <Text style={{ fontFamily: fontFamily, fontSize: PDF_FONT_SIZES.body, marginRight: 8 }}>
-                                                                      {opt}
-                                                                  </Text>
-                                                                  <View style={{ borderBottomWidth: 1, borderBottomColor: 'black', width: 100 }} />
-                                                              </View>
-                                                           );
-                                                      });
-                                                  })()}
-                                              </View>
-                                          </View>
-                                        )}
-                                    </View>
-                                 )}
-                             </>
-                         )}
-                     </View>
-                 );
-             }
-
             const sectionHeading = sectionHeadingAt(paragraphsWithContent, i);
             const item = (
             <ParagraphItem
@@ -1823,9 +1704,18 @@ export function NavalLetterPDF({
               fourDigitNumbering={formData.fourDigitNumbering}
               chapterNumber={formData.chapterNumber}
               spec={relativeSpecs?.[i]}
-              isLast={!!relativeSpecs && i === paragraphsWithContent.length - 1}
+              isLast={i === decisionIndex || (!!relativeSpecs && i === paragraphsWithContent.length - 1)}
             />
           );
+            // The block stays on one page with its recommendation.
+            if (i === decisionIndex) {
+              return (
+                <View key={p.id} wrap={false} style={{ marginBottom: PDF_SPACING.paragraph }}>
+                  {item}
+                  <DecisionBlockView groups={decisionGroups} />
+                </View>
+              );
+            }
             if (!sectionHeading) return item;
             // minPresenceAhead keeps the heading off the bottom of a page
             // unless two lines of its first paragraph follow it.
