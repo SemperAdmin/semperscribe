@@ -23,6 +23,7 @@ matching GitHub release with this file's section as the notes.
 
 ### Fixed
 
+- Combat Logistics Regiment 27 (RUC 27101, MCC 15B) letterheads now print "COMBAT LOGISTICS REGIMENT 27" and "2D MARINE LOGISTICS GROUP, FMF" over PSC BOX 20125, CAMP LEJEUNE NC 28542-0125. They printed the abbreviated "CLR 27 2D MLG". Unit search still matches the abbreviation.
 - A decision paper downloads as `Decision Paper - …`, not `Letter Draft - …`, and Browse Templates lists its sample paper.
 - The sample position and decision papers title their first paragraph Purpose, as MCO 5216.20B Figure 13-3 does. They used BLUF, which the figure gives as the way to write that paragraph. A new blank paper titles its second paragraph Major Points, not Main Points.
 - Decision paper headings are underlined in title case, as MCO 5216.20B Figure 13-3 shows and the other staffing papers already did. They were bold capitals.
