@@ -543,7 +543,7 @@ export const UNITS: Unit[] = [
     {"ruc": "28370", "mcc": "1Y3", "uic": "M28331", "unitName": "CLR 1 (DS) 1ST MLG", "streetAddress": "BOX 555637", "cityState": "CAMP PENDLETON CA", "zip": "92055-5637"},
     {"ruc": "28301", "mcc": "1Y2", "uic": "M28301", "unitName": "CLR 17 1ST MLG", "streetAddress": "BOX 555607", "cityState": "CAMP PENDLETON CA", "zip": "92055-5607"},
     {"ruc": "27150", "mcc": "15C", "uic": "M27331", "unitName": "CLR 2 (DS) 2D MLG", "streetAddress": "PSC BOX 20132", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0132"},
-    {"ruc": "27101", "mcc": "15B", "uic": "M27101", "unitName": "CLR 27 2D MLG", "streetAddress": "PSC BOX 20125", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0125"},
+    {"ruc": "27101", "mcc": "15B", "uic": "M27101", "unitName": "CLR 27 2D MLG", "letterhead": ["COMBAT LOGISTICS REGIMENT 27", "2D MARINE LOGISTICS GROUP, FMF"], "streetAddress": "PSC BOX 20125", "cityState": "CAMP LEJEUNE NC", "zip": "28542-0125"},
     {"ruc": "29040", "mcc": "1CH", "uic": "M29040", "unitName": "CLR 3 (DS) 3D MLG", "streetAddress": "UNIT 38416", "cityState": "FPO AP", "zip": "96373-8416"},
     {"ruc": "29001", "mcc": "1CF", "uic": "M29001", "unitName": "CLR 37 3D MLG", "streetAddress": "OPC 558 BOX 50", "cityState": "FPO AP", "zip": "96375-9001"},
     {"ruc": "30374", "mcc": "078", "uic": "M30305", "unitName": "CMBT INSTR BN TBS TRNG COM", "streetAddress": "24164 BELLEAU AVE", "cityState": "QUANTICO VA", "zip": "22134-5019"},

@@ -49,6 +49,18 @@ describe('unit letterhead overrides', () => {
     expect(r.line3).toBe('CAMP LEJEUNE NC 28542-0139');
   });
 
+  it('CLR 27 (RUC 27101, MCC 15B) prints the spelled-out name and its 2d MLG parent', () => {
+    const lines = ['COMBAT LOGISTICS REGIMENT 27', '2D MARINE LOGISTICS GROUP, FMF'];
+    const unit = UNITS.find(u => u.mcc === '15B');
+    expect(unit?.ruc).toBe('27101');
+    expect(unit?.unitName).toBe('CLR 27 2D MLG');
+    expect(unit?.letterhead).toEqual(lines);
+    const r = resolveUnit('27101', '15B');
+    expect(r.headingLines).toEqual(lines);
+    expect(r.line2).toBe('PSC BOX 20125');
+    expect(r.line3).toBe('CAMP LEJEUNE NC 28542-0125');
+  });
+
   it('2/2 (RUC 12120, MCC V22) prints "2D BATTALION, 2D MARINES" over 2D MARINE DIVISION FMF', () => {
     const lines = ['2D BATTALION, 2D MARINES', '2D MARINE DIVISION FMF'];
     const unit = UNITS.find(u => u.ruc === '12120');
