@@ -11,7 +11,7 @@ export const DecisionPaperTemplate: DocumentTemplate = {
     documentType: 'decision-paper',
 
     subj: 'REALIGNMENT OF BATTALION LANDING TEAM COMPOSITION FOR EXPEDITIONARY OPERATIONS',
-    date: '10 Feb 26',
+    date: '10 Feb 27',
     classification: 'UNCLASSIFIED',
 
     // Drafter Info
@@ -66,7 +66,7 @@ export const DecisionPaperTemplate: DocumentTemplate = {
       {
         id: 7,
         level: 1,
-        content: 'Approve COA 2 with implementation beginning Q1 FY27. This provides organic ISR capability to BLT commanders while leveraging existing billets and equipment procurement timelines.',
+        content: 'Approve COA 2 with implementation beginning Q1 FY28. This provides organic ISR capability to BLT commanders while leveraging existing billets and equipment procurement timelines.',
         title: 'Recommendation'
       }
     ],

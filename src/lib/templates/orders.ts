@@ -344,23 +344,23 @@ export const BulletinTemplate: DocumentTemplate = {
       documentType: 'bulletin',
       ssic: '1500',
       originatorCode: 'TRNG',
-      date: '10 Feb 26',
+      date: '10 Feb 27',
       from: 'Commandant of the Marine Corps',
       to: 'Distribution List',
-      subj: 'ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2026',
+      subj: 'ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2027',
 
       // Bulletin Specifics
       orderPrefix: 'MCBul',
       directiveTitle: 'MARINE CORPS BULLETIN 1500',
-      cancellationDate: '31 Dec 26',
+      cancellationDate: '31 Dec 27',
       cancellationType: 'fixed',
-      cancellationContingency: 'This bulletin is cancelled upon completion of the FY26 requalification cycle or 31 Dec 26, whichever occurs first.',
+      cancellationContingency: 'This bulletin is cancelled upon completion of the FY27 requalification cycle or 31 Dec 27, whichever occurs first.',
       distribution: {
           type: 'pcn',
           pcn: '10200220000',
           statementCode: 'A',
           statementReason: 'administrative/operational use',
-          statementDate: '10 Feb 26',
+          statementDate: '10 Feb 27',
           statementAuthority: 'CMC (TRNG)'
       },
 
@@ -395,14 +395,14 @@ export const BulletinTemplate: DocumentTemplate = {
       },
 
       paragraphs: [
-        { id: 1, level: 1, content: 'Purpose. To establish the annual requalification requirements and timeline for rifle and pistol marksmanship for FY26.' },
+        { id: 1, level: 1, content: 'Purpose. To establish the annual requalification requirements and timeline for rifle and pistol marksmanship for FY27.' },
         { id: 2, level: 1, content: 'Background. Per reference (a), all Marines are required to maintain marksmanship proficiency through annual requalification.' },
         { id: 3, level: 1, content: 'Action. Commanding Officers will ensure the following actions are completed.' },
-        { id: 4, level: 2, content: 'All Marines will complete rifle requalification NLT 30 Sep 26.' },
-        { id: 5, level: 2, content: 'Marines in designated billets will complete pistol requalification NLT 30 Sep 26.' },
+        { id: 4, level: 2, content: 'All Marines will complete rifle requalification NLT 30 Sep 27.' },
+        { id: 5, level: 2, content: 'Marines in designated billets will complete pistol requalification NLT 30 Sep 27.' },
         { id: 6, level: 3, content: 'Pistol qualification is mandatory for officers, SNCOs, and Marines in designated MOSs per reference (b).' },
         { id: 7, level: 1, content: 'Reserve Applicability. This Bulletin applies to all Reserve component Marines. Reserve units will coordinate range time through their respective I-I staffs.' },
-        { id: 8, level: 1, content: 'Cancellation Contingency. This Bulletin is cancelled upon completion of the FY26 requalification cycle or 31 Dec 26, whichever occurs first.' }
+        { id: 8, level: 1, content: 'Cancellation Contingency. This Bulletin is cancelled upon completion of the FY27 requalification cycle or 31 Dec 27, whichever occurs first.' }
       ],
       sig: 'I. M. MARINE',
       delegationText: 'By direction',
@@ -415,7 +415,7 @@ export const BulletinTemplate: DocumentTemplate = {
         'MARADMIN 045/26'
       ],
       enclosures: [
-        'FY26 Requalification Timeline',
+        'FY27 Requalification Timeline',
         'Range Scheduling POC List'
       ],
       copyTos: [],

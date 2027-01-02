@@ -10,7 +10,7 @@
     "package": {
       "title": "Letterhead Memorandum",
       "description": "Formal memorandum on command letterhead.",
-      "subject": "ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2026",
+      "subject": "ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2027",
       "documentType": "letterhead-memo",
       "tags": [
         "template",
@@ -27,10 +27,10 @@
       "documentType": "letterhead-memo",
       "ssic": "1500",
       "originatorCode": "G-3",
-      "date": "10 Feb 26",
+      "date": "10 Feb 27",
       "from": "Commanding General, 1st Marine Division",
       "to": "Distribution List",
-      "subj": "ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2026",
+      "subj": "ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2027",
       "sig": "I. M. MARINE",
       "delegationText": "By direction",
       "line1": "",
@@ -55,7 +55,7 @@
       "MCRP 3-0A"
     ],
     "enclosures": [
-      "FY26 Training Calendar",
+      "FY27 Training Calendar",
       "Range Allocation Matrix"
     ],
     "copyTos": [
@@ -66,7 +66,7 @@
       {
         "id": 1,
         "level": 1,
-        "content": "This memorandum provides training guidance for all units assigned to 1st Marine Division during FY26."
+        "content": "This memorandum provides training guidance for all units assigned to 1st Marine Division during FY27."
       },
       {
         "id": 2,

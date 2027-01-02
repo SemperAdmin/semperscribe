@@ -55,12 +55,12 @@ export const LetterheadMemoTemplate: DocumentTemplate = {
     documentType: 'letterhead-memo',
     ssic: '1500',
     originatorCode: 'G-3',
-    date: '10 Feb 26',
+    date: '10 Feb 27',
     from: 'Commanding General, 1st Marine Division',
     to: 'Distribution List',
-    subj: 'ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2026',
+    subj: 'ANNUAL TRAINING GUIDANCE FOR FISCAL YEAR 2027',
     paragraphs: [
-      { id: 1, level: 1, content: 'This memorandum provides training guidance for all units assigned to 1st Marine Division during FY26.' },
+      { id: 1, level: 1, content: 'This memorandum provides training guidance for all units assigned to 1st Marine Division during FY27.' },
       { id: 2, level: 1, content: 'Commander\'s Intent. Focus training efforts on combined arms integration and expeditionary operations.' },
       { id: 3, level: 2, content: 'All infantry battalions will complete at least one battalion-level field exercise per quarter.' },
       { id: 4, level: 2, content: 'Supporting units will integrate with supported maneuver elements during all major exercises.' },
@@ -76,7 +76,7 @@ export const LetterheadMemoTemplate: DocumentTemplate = {
       'MCRP 3-0A'
     ],
     enclosures: [
-      'FY26 Training Calendar',
+      'FY27 Training Calendar',
       'Range Allocation Matrix'
     ],
     copyTos: [
