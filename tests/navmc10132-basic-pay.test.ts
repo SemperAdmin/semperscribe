@@ -244,6 +244,15 @@ describe('payTableStatus', () => {
     expect(status.detail).toContain('predates');
   });
 
+  it('does not vouch for the 2026 table on a punishment dated in 2027', () => {
+    // DFAS had not posted the 2027 table on 1 January 2027. Left open-ended,
+    // the 2026 table was reported as the one in force.
+    expect(payTableStatus('2026-12-31').current).toBe(true);
+    const status = payTableStatus('2027-01-01');
+    expect(status.current).toBe(false);
+    expect(status.detail).toContain('2027-01-01');
+  });
+
   it('rejects a date that is not on the real calendar (defect 7): "2026-99-99" and "2026-02-30" are not current, "2026-02-28" is', () => {
     expect(payTableStatus('2026-99-99').current).toBe(false);
     expect(payTableStatus('2026-02-30').current).toBe(false);

@@ -10,7 +10,7 @@
     "package": {
       "title": "Information Paper",
       "description": "Provides factual information in concise terms.",
-      "subject": "FY26 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS",
+      "subject": "FY27 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS",
       "documentType": "information-paper",
       "tags": [
         "template",
@@ -25,8 +25,8 @@
   "data": {
     "formData": {
       "documentType": "information-paper",
-      "subj": "FY26 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS",
-      "date": "10 Feb 26",
+      "subj": "FY27 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS",
+      "date": "10 Feb 27",
       "classification": "UNCLASSIFIED",
       "drafterName": "R. L. Thompson",
       "drafterRank": "Maj",
@@ -59,8 +59,8 @@
     "vias": [],
     "references": [
       "MCO 1553.3B",
-      "I MEF FY26 Training Plan",
-      "MCTIMS Training Readiness Report dtd 31 Jan 26"
+      "I MEF FY27 Training Plan",
+      "MCTIMS Training Readiness Report dtd 31 Jan 27"
     ],
     "enclosures": [],
     "copyTos": [],
@@ -68,7 +68,7 @@
       {
         "id": 1,
         "level": 1,
-        "content": "To provide the Commanding General an overview of FY26 Q2 training readiness across I MEF major subordinate commands.",
+        "content": "To provide the Commanding General an overview of FY27 Q2 training readiness across I MEF major subordinate commands.",
         "title": "Purpose"
       },
       {
@@ -100,7 +100,7 @@
       {
         "id": 7,
         "level": 2,
-        "content": "Marksmanship requalification rate is at 78%, on track to meet the 100% target by end of FY26."
+        "content": "Marksmanship requalification rate is at 78%, on track to meet the 100% target by end of FY27."
       },
       {
         "id": 8,

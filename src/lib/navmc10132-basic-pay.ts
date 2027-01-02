@@ -60,9 +60,21 @@ export const BASIC_PAY_SOURCE_URL =
  * published, set this to that table's effective date rather than deleting
  * this entry, so a punishment dated inside the old window still prices
  * correctly against the rates that were in force when it was imposed.
+ *
+ * `confirmedThrough` is the last date the table is known to govern. DFAS
+ * republishes every 1 January, so a table is never assumed to carry into a
+ * new year: past this date the app says it cannot confirm the table instead
+ * of calling last year's rates current. On 1 January 2027 DFAS still showed
+ * the 2026 table, so neither a 2027 table nor a supersession date existed to
+ * record here. Move it only alongside a fresh check against DFAS.
  */
-export const PAY_TABLE_WINDOW: { effectiveFrom: string; supersededOn: string | null } = {
+export const PAY_TABLE_WINDOW: {
+  effectiveFrom: string;
+  confirmedThrough: string;
+  supersededOn: string | null;
+} = {
   effectiveFrom: '2026-01-01',
+  confirmedThrough: '2026-12-31',
   supersededOn: null,
 };
 
@@ -320,7 +332,7 @@ function isRealDate(iso: string): boolean {
  */
 export function payTableStatus(punishmentDate: string): PayTableStatus {
   const iso = punishmentDate.trim();
-  const { effectiveFrom, supersededOn } = PAY_TABLE_WINDOW;
+  const { effectiveFrom, confirmedThrough, supersededOn } = PAY_TABLE_WINDOW;
 
   if (!isRealDate(iso)) {
     return {
@@ -354,6 +366,17 @@ export function payTableStatus(punishmentDate: string): PayTableStatus {
         `The table this app holds was superseded on ${supersededOn}, and a punishment dated ` +
         `${iso} is priced on the later one, so the held table does not govern. Read it from ` +
         `${BASIC_PAY_SOURCE_URL}.`,
+    };
+  }
+
+  if (iso > confirmedThrough) {
+    return {
+      current: false,
+      effectiveFrom,
+      detail:
+        `The table this app holds is confirmed only through ${confirmedThrough}, and a ` +
+        `punishment dated ${iso} falls after that. Basic pay normally changes each 1 January. ` +
+        `Check ${BASIC_PAY_SOURCE_URL} for the table in force on ${iso}.`,
     };
   }
 

@@ -11,7 +11,7 @@ export const PositionPaperTemplate: DocumentTemplate = {
     documentType: 'position-paper',
 
     subj: 'CONSOLIDATION OF ADMINISTRATIVE SUPPORT FUNCTIONS ACROSS I MEF MAJOR SUBORDINATE COMMANDS',
-    date: '10 Feb 26',
+    date: '10 Feb 27',
     classification: 'UNCLASSIFIED',
 
     // Drafter Info
@@ -76,7 +76,7 @@ export const PositionPaperTemplate: DocumentTemplate = {
       {
         id: 9,
         level: 1,
-        content: 'Adopt COA 2 (partial consolidation) with a phased implementation beginning Q3 FY26. This balances cost savings against operational risk and can serve as a proof of concept for future full consolidation.',
+        content: 'Adopt COA 2 (partial consolidation) with a phased implementation beginning Q3 FY27. This balances cost savings against operational risk and can serve as a proof of concept for future full consolidation.',
         title: 'Recommendation'
       }
     ],
@@ -159,8 +159,8 @@ export const InformationPaperTemplate: DocumentTemplate = {
     defaultData: {
       documentType: 'information-paper',
 
-      subj: 'FY26 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS',
-      date: '10 Feb 26',
+      subj: 'FY27 SECOND QUARTER TRAINING READINESS STATUS FOR I MEF UNITS',
+      date: '10 Feb 27',
       classification: 'UNCLASSIFIED',
 
       // Drafter Info
@@ -176,7 +176,7 @@ export const InformationPaperTemplate: DocumentTemplate = {
         {
           id: 1,
           level: 1,
-          content: 'To provide the Commanding General an overview of FY26 Q2 training readiness across I MEF major subordinate commands.',
+          content: 'To provide the Commanding General an overview of FY27 Q2 training readiness across I MEF major subordinate commands.',
           title: 'Purpose'
         },
         {
@@ -208,7 +208,7 @@ export const InformationPaperTemplate: DocumentTemplate = {
         {
           id: 7,
           level: 2,
-          content: 'Marksmanship requalification rate is at 78%, on track to meet the 100% target by end of FY26.',
+          content: 'Marksmanship requalification rate is at 78%, on track to meet the 100% target by end of FY27.',
         },
         {
           id: 8,
@@ -227,8 +227,8 @@ export const InformationPaperTemplate: DocumentTemplate = {
       vias: [],
       references: [
         'MCO 1553.3B',
-        'I MEF FY26 Training Plan',
-        'MCTIMS Training Readiness Report dtd 31 Jan 26'
+        'I MEF FY27 Training Plan',
+        'MCTIMS Training Readiness Report dtd 31 Jan 27'
       ],
       enclosures: [],
       copyTos: [],

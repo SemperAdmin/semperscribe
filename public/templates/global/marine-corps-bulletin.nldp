@@ -10,7 +10,7 @@
     "package": {
       "title": "Marine Corps Bulletin",
       "description": "Directive of duration less than 12 months.",
-      "subject": "ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2026",
+      "subject": "ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2027",
       "documentType": "bulletin",
       "tags": [
         "template",
@@ -27,21 +27,21 @@
       "documentType": "bulletin",
       "ssic": "1500",
       "originatorCode": "TRNG",
-      "date": "10 Feb 26",
+      "date": "10 Feb 27",
       "from": "Commandant of the Marine Corps",
       "to": "Distribution List",
-      "subj": "ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2026",
+      "subj": "ANNUAL RIFLE AND PISTOL MARKSMANSHIP REQUALIFICATION REQUIREMENTS FOR FISCAL YEAR 2027",
       "orderPrefix": "MCBul",
       "directiveTitle": "MARINE CORPS BULLETIN 1500",
-      "cancellationDate": "31 Dec 26",
+      "cancellationDate": "31 Dec 27",
       "cancellationType": "fixed",
-      "cancellationContingency": "This bulletin is cancelled upon completion of the FY26 requalification cycle or 31 Dec 26, whichever occurs first.",
+      "cancellationContingency": "This bulletin is cancelled upon completion of the FY27 requalification cycle or 31 Dec 27, whichever occurs first.",
       "distribution": {
         "type": "pcn",
         "pcn": "10200220000",
         "statementCode": "A",
         "statementReason": "administrative/operational use",
-        "statementDate": "10 Feb 26",
+        "statementDate": "10 Feb 27",
         "statementAuthority": "CMC (TRNG)"
       },
       "reports": [
@@ -95,7 +95,7 @@
       "MARADMIN 045/26"
     ],
     "enclosures": [
-      "FY26 Requalification Timeline",
+      "FY27 Requalification Timeline",
       "Range Scheduling POC List"
     ],
     "copyTos": [],
@@ -103,7 +103,7 @@
       {
         "id": 1,
         "level": 1,
-        "content": "Purpose. To establish the annual requalification requirements and timeline for rifle and pistol marksmanship for FY26."
+        "content": "Purpose. To establish the annual requalification requirements and timeline for rifle and pistol marksmanship for FY27."
       },
       {
         "id": 2,
@@ -118,12 +118,12 @@
       {
         "id": 4,
         "level": 2,
-        "content": "All Marines will complete rifle requalification NLT 30 Sep 26."
+        "content": "All Marines will complete rifle requalification NLT 30 Sep 27."
       },
       {
         "id": 5,
         "level": 2,
-        "content": "Marines in designated billets will complete pistol requalification NLT 30 Sep 26."
+        "content": "Marines in designated billets will complete pistol requalification NLT 30 Sep 27."
       },
       {
         "id": 6,
@@ -138,7 +138,7 @@
       {
         "id": 8,
         "level": 1,
-        "content": "Cancellation Contingency. This Bulletin is cancelled upon completion of the FY26 requalification cycle or 31 Dec 26, whichever occurs first."
+        "content": "Cancellation Contingency. This Bulletin is cancelled upon completion of the FY27 requalification cycle or 31 Dec 27, whichever occurs first."
       }
     ]
   }

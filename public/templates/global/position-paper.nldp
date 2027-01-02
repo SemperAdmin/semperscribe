@@ -26,7 +26,7 @@
     "formData": {
       "documentType": "position-paper",
       "subj": "CONSOLIDATION OF ADMINISTRATIVE SUPPORT FUNCTIONS ACROSS I MEF MAJOR SUBORDINATE COMMANDS",
-      "date": "10 Feb 26",
+      "date": "10 Feb 27",
       "classification": "UNCLASSIFIED",
       "drafterName": "J. M. Doe",
       "drafterRank": "Capt",
@@ -165,7 +165,7 @@
       {
         "id": 9,
         "level": 1,
-        "content": "Adopt COA 2 (partial consolidation) with a phased implementation beginning Q3 FY26. This balances cost savings against operational risk and can serve as a proof of concept for future full consolidation.",
+        "content": "Adopt COA 2 (partial consolidation) with a phased implementation beginning Q3 FY27. This balances cost savings against operational risk and can serve as a proof of concept for future full consolidation.",
         "title": "Recommendation"
       }
     ]
